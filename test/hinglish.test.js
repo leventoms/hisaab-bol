@@ -38,3 +38,17 @@ test('Hinglish amounts recognize compound tens and reject ambiguous adjacent num
   assert.equal(parse('seven hundred and twenty five',{field:'paid'}).fields.paid,725);
   assert.equal(parse('four five',{field:'paid'}).fields.paid,undefined);
 });
+
+test('worksite balance questions resolve the named employer without changing the ledger',async()=>{
+  const store=createStore(()=>({getItem:()=>null,setItem(){}}),seed);
+  const flow=new Flow(store,()=>{});
+  for(const phrase of ['Sharma ji ke yahan kitna balance hai?', 'Sharma ji ke yahaan kitna baaki hai?', 'शर्मा जी के यहाँ कितना बाकी है?']){
+    await flow.receive(phrase);
+    assert.equal(flow.message.key,'ANSWER_BALANCE',phrase);
+    assert.equal(flow.message.values.total,1200);
+    flow.answerDone();
+  }
+  await flow.receive('Verma ji ke yahan kitna balance hai?');
+  assert.equal(flow.message.key,'NO_RECORD');
+  assert.equal(store.entries.length,5);
+});

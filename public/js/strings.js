@@ -9,6 +9,7 @@ export const strings={
   ADVANCE_LABEL:['एडवांस','Advance'],RESET:['डेमो वापस लाएँ','Reset demo data'],RESET_ASK:['डेमो वापस लाएँ? आपके जोड़े गए हिसाब मिट जाएँगे।','Reset demo data? Your added entries will be removed.'],
   EMPTY:['अभी कोई हिसाब नहीं है।','No entries yet'],SAVED_NOTE:['इस ब्राउज़र में सेव है','Saved in this browser'],LLM:['LLM','LLM'],ON:['चालू','on'],OFF:['बंद','off'],
   PRIVACY:['आवाज़ के लिए इंटरनेट चाहिए।','Speech needs internet. Records stay in this browser.'],
+  REPLAY:['फिर सुनें / Hear again','Hear again'],
   MIC_ACK:['जी, आपकी बात समझ में आई।','Yes, I understood you.'],
   VOICE_HELP:['काम के घंटे और भुगतान बताइए, या पूछिए “कुल कितना बाकी है?”','Tell me your hours and pay, or ask how much you are owed.'],
   LOG_WORK:['काम दर्ज करें','Log work'], ASK_TOTAL:['कुल बाकी सुनें','Check total balance'],

@@ -27,10 +27,10 @@ export function extractEmployer(text) {
   const t=normalize(text),tokens=t.split(' ');
   const ne=tokens.findIndex(w=>w==='ne'||w==='ने');
   if(ne>0){const n=cleanName(tokens.slice(0,ne));if(n)return n;}
-  const place=t.match(/(?:ke (?:yahan|yaha|saath|liye)|के (?:यहां|साथ|लिए)) (.+)/u);
-  if(place){const n=place[1].split(' ').slice(0,3).filter((w,i,a)=>!stop.has(w)&&!a.slice(0,i).some(x=>stop.has(x))&&!/\d/.test(w)).join(' ');if(n)return n;}
-  const before=t.match(/^(.*?) (?:ke (?:yahan|yaha|saath|liye)|के (?:यहां|साथ|लिए))(?= |$)/u);
+  const before=t.match(/^(.*?) (?:ke (?:yahaan|yahan|yaha|saath|liye)|के (?:यहां|साथ|लिए))(?= |$)/u);
   if(before){const n=cleanName(before[1].split(' '));if(n)return n;}
+  const place=t.match(/(?:ke (?:yahaan|yahan|yaha|saath|liye)|के (?:यहां|साथ|लिए)) (.+)/u);
+  if(place){const n=place[1].split(' ').slice(0,3).filter((w,i,a)=>!stop.has(w)&&!a.slice(0,i).some(x=>stop.has(x))&&!/\d/.test(w)).join(' ');if(n)return n;}
   const label=tokens.findIndex(w=>['malik','मालिक','thekedar','ठेकेदार','seth','सेठ','contractor'].includes(w));
   if(label>=0){const tail=[];for(const w of tokens.slice(label+1,label+4)){if(stop.has(w)||/\d/.test(w))break;tail.push(w);}return tail.join(' ')|| (['malik','मालिक'].includes(tokens[label])?'मालिक':null);}
   const q=t.match(/^(.*?) (?:ka|की|का|ke|के) (?:kitna|kitne|कितना|कितने|baaki|बाकी|balance|बैलेंस|hisaab|hisab|हिसाब)/u);

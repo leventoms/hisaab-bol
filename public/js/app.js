@@ -43,23 +43,28 @@ function voiceNotice(key){
 let lastStatus={key:'IDLE',values:{},acknowledge:false};
 function status(key,values={},acknowledge=false){
   lastStatus={key,values,acknowledge};
+  $('replay').hidden=true;
   const line=lang=>(acknowledge?s('MIC_ACK',{},lang)+' ':'')+s(key,values,lang);
   $('status-hi').lang=promptLanguage()?'hi-Latn':'hi';
   $('status-hi').textContent=line(promptLanguage());
   $('status-en').textContent=line(1);
+}
+function speakReply(){
+  const {key,values,acknowledge}=lastStatus;
+  const hindi=(acknowledge?s('MIC_ACK')+' ':'')+s(key,values);
+  return speech.say(spokenText(hindi),$('status-en').textContent,$('status-hi').textContent);
 }
 function banner(key){$('banner').textContent=s(key)+' '+s(key,{},1);$('banner').hidden=false;$('typed').open=true;}
 async function showMessage({key,values,listen,acknowledge}){
   const current=++epoch;
   status(key,values,acknowledge);
   render();
-  if(voiceTurn){
-    const hindi=(acknowledge?s('MIC_ACK')+' ':'')+s(key,values);
-    await speech.say(spokenText(hindi),$('status-en').textContent,$('status-hi').textContent);
-    if(current!==epoch)return;
-    if(listen&&voiceTurn)speech.listen();
-    else flow.answerDone();
-  }else flow.answerDone();
+  $('replay').hidden=false;
+  if(!voiceTurn)flow.answerDone();
+  await speakReply();
+  if(current!==epoch)return;
+  if(listen&&voiceTurn)speech.listen();
+  else flow.answerDone();
 }
 async function receive(text,voice=false){epoch++;speech.cancel();voiceTurn=voice;$('transcript').textContent=text;await flow.receive(text);}
 async function enhance(parsed){
@@ -125,17 +130,35 @@ function renderHistory(){
   }
   if(!entries.length)list.append(node('p',s('EMPTY')));
 }
-$('mic').addEventListener('click',()=>{epoch++;const wasSpeaking=speech.speaking;speech.cancel();voiceTurn=true;silences=0;showTab('home');if(!speech.supported)return banner('UNSUPPORTED');$('banner').hidden=true;if(wasSpeaking)speech.listen();else flow.start();});
+$('mic').addEventListener('click',()=>{
+  epoch++;speech.cancel();silences=0;showTab('home');
+  if(!speech.supported){voiceTurn=false;return banner('UNSUPPORTED');}
+  voiceTurn=true;
+  $('banner').hidden=true;
+  $('typed').open=false;
+  const prompt=flow.prompt??{key:'PROMPT_START',values:{}};
+  status(prompt.key,prompt.values);
+  speech.listen();
+});
+$('replay').addEventListener('click',async()=>{
+  const current=++epoch;
+  const resume=voiceTurn&&flow.message?.listen;
+  await speakReply();
+  if(current!==epoch)return;
+  if(resume)speech.listen();
+  else flow.answerDone();
+});
 $('yes').addEventListener('click',()=>receive('haan',voiceTurn));$('no').addEventListener('click',()=>receive('nahi',voiceTurn));
 $('type-form').addEventListener('submit',async event=>{
   event.preventDefault();
   const text=$('typed-input').value.trim();
   if(!text)return;
   $('typed-input').value='';
+  $('typed').open=false;
   await receive(text,false);
-  if(!$('home').hidden&&!$('confirmation').hidden&&!$('yes-no').hidden){
-    $('confirmation').focus({preventScroll:true});
-    $('confirmation').scrollIntoView({block:'center'});
+  if(!$('home').hidden && !$('typed').open){
+    $('status').focus({preventScroll:true});
+    $('status').scrollIntoView({block:'center'});
   }
 });
 $('typed').addEventListener('toggle',()=>{if($('typed').open){epoch++;speech.cancel();voiceTurn=false;}});
@@ -161,7 +184,7 @@ function applyVoiceLanguage(){
   const resume=Boolean(speech.active||speech.speaking)&&voiceTurn;
   epoch++;speech.cancel();silences=0;speech.locale=language.value;
   voiceNotice(null);
-  document.querySelector('.example').textContent=s('EXAMPLE',{},promptLanguage());
+  $('typed-input').placeholder=s('EXAMPLE',{},promptLanguage());
   if(resume&&flow.message)showMessage(flow.message);
   else status(lastStatus.key,lastStatus.values,lastStatus.acknowledge);
 }

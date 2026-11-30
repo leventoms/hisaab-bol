@@ -52,7 +52,7 @@ Start with the fictional demo balance of **₹1,200**. History → **डेम�
 
 To try a correction, start another work entry using the first sentence, then say **“nahi, 450 diye”** during confirmation. The app reads the corrected entry back and still waits for **haan**. A bare **nahi** asks which field is wrong. Missing fields are requested one at a time: employer, hours, promised, received.
 
-**Typed fallback:** open “लिखकर बताइए / Type instead”. Submit the same sentences, including `haan` and `nahi`, or use the large confirmation buttons. This is a fallback for blocked microphones and demo safety; voice is the primary interface. Typed turns show the read-back as text and do not start the microphone automatically.
+**Typed fallback:** open “लिखकर बताइए / Type instead”. Submit the same sentences, including `haan` and `nahi`, or use the large confirmation buttons. This is a fallback for blocked microphones and demo safety; voice is the primary interface. Submitting typed or dictated text shows the reply and reads it aloud using an available browser voice. Use **Hear again** to replay it. The app microphone starts only when you tap it.
 
 ## Using the three screens
 

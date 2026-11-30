@@ -56,3 +56,9 @@ Home remembers the selected voice language after reload. Switching from Hinglish
 - **Native Chrome recognition, synthetic audio.** Using the app's microphone button in Hinglish mode, a generated audio track saying “Sharma ji ka balance kitna hai?” produced the final transcript “Sharma ji ka balance kitna hai”. The app answered 1,200 rupees across five work days. A separate longer synthetic work sentence produced a partial transcript that omitted the hours. Human microphone and accent accuracy remain unmeasured.
 - **Simulated browser voice conversation.** An eight-hour entry with 650 rupees promised and 400 received was corrected to 450 received. The balance stayed at 1,200 until confirmation, then reached 1,400. The voice selection and recognizer used Indian English throughout the Hinglish turns.
 - **Automated suite.** 93 tests passed. The author-recorded transcript check skipped because its dataset was absent.
+
+## Typed dictation and microphone read-back
+
+The seeded ledger answered “Sharma ji ke yahan kitna balance hai?” with ₹1,200 across five work days. In a phone-sized Chrome window, submitting the text collapsed the input and moved focus to the answer. Chrome's native speech synthesizer completed the automatic Hinglish read-back and a replay. The app started no recognition sessions during this typed test. The input was filled directly, without running the Wispr desktop client.
+
+In a separate test, the app microphone button started Chrome's native Indian English recognizer on a synthetic audio track. The final transcript included an extra word after “ke Yahan”. The app still resolved Sharma ji and returned ₹1,200. These checks used the local build.
