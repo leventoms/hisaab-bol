@@ -4,6 +4,7 @@ import {seed} from './seed.js';
 import {Flow} from './flow.js';
 import {chooseTranscript} from './recognition-turn.js';
 import {replyVoices} from './voice-text.js';
+import {normalize} from './numbers.js';
 import {detectLanguage} from './language.js';
 import {Speech} from './speech.js';
 import {profileScreen} from './profile-screen.js';
@@ -14,7 +15,8 @@ document.querySelectorAll('[data-string]').forEach(e=>e.textContent=s(e.dataset.
 document.querySelectorAll('[data-english]').forEach(e=>e.textContent=s(e.dataset.english,{},1));
 document.querySelectorAll('[data-label]').forEach(e=>e.setAttribute('aria-label',s(e.dataset.label)+' / '+s(e.dataset.label,{},1)));
 const promptLanguage=()=>({'hi':0,'en':1,'hi-Latn':2})[speech.replyLanguage];
-const store=createStore(()=>localStorage,seed);let voiceTurn=false,epoch=0,silences=0,llm=false;
+const store=createStore(()=>localStorage,seed);let sessionActive=false,pausedForTyping=false,epoch=0,llm=false;
+const stopCommands=new Set(['stop','stop listening','end conversation','i am done',"i'm done",'i am finished',"i'm finished",'that is all',"that's all",'done','bas','bas ho gaya','band karo','mic band karo','बस','बस हो गया','बस इतना ही','बंद करो','माइक बंद करो','स्टॉप','स्टॉप लिसनिंग'].map(normalize));
 const flow=new Flow(store,showMessage,enhance);
 const debugging = new URLSearchParams(location.search).get('debug') === '1';
 $('voice-debug').hidden = !debugging;
@@ -37,19 +39,46 @@ function trace(update) {
   $('voice-trace').textContent = turns.map(turn => JSON.stringify(turn,null,2)).join('\n\n');
 }
 const speech=new Speech({
+  keepListening:()=>sessionActive&&!pausedForTyping&&!nameMic,
   beginTrace:()=>beginTrace(nameMic?'Employer name microphone':'Chrome microphone'),
   trace:debugging ? trace : undefined,
   choose:segments=>chooseTranscript(segments,text=>flow.inspect(text),!nameMic && (flow.state==='IDLE' ||
     (flow.state==='ASK_MISSING' && flow.field!=='employer'))),
-  result:text=>{if(nameMic){endNameMic(text);return;}silences=0;receive(text,true,'Microphone');},interim:text=>{if(nameMic)nameMic.feedback.textContent=text;else $('transcript').textContent=text;},
-  mode:value=>{$('mic').dataset.mode=value;$('meter').hidden=value!=='listening';const key=value==='listening'?'LISTENING':value==='speaking'?'SPEAKING':'HOME';
-    $('mic').querySelector('.mic-label').textContent=s(key,{},promptLanguage());
-    $('mic').querySelector('.mic-en').textContent=value==='idle'?s('MIC',{},1):s(key,{},1);},
+  result:text=>{if(nameMic){endNameMic(text);return;}if(!sessionActive)return;
+    if(stopCommands.has(normalize(text))){trace({command:'End conversation'});endSession();return;}
+    receive(text,'Microphone');},interim:text=>{if(nameMic)nameMic.feedback.textContent=text;else $('transcript').textContent=text;},
+  mode:updateMic,
   level:value=>$('volume').style.width=`${value*100}%`,voiceMissing:()=>voiceNotice('VOICE_MISSING'),voiceLanguage:lang=>voiceNotice(lang==='en'&&!promptLanguage()?'VOICE_ENGLISH':null),
-  error:kind=>{if(nameMic){nameMic.feedback.textContent=s(kind==='not-allowed'?'BLOCKED':kind==='network'?'NETWORK':kind==='unsupported'?'UNSUPPORTED':'UNCLEAR');nameMic=null;return;}if(['not-allowed','service-not-allowed','audio-capture','network','unsupported'].includes(kind)){banner(kind==='network'?'NETWORK':kind==='unsupported'?'UNSUPPORTED':'BLOCKED');voiceTurn=false;status(kind==='network'?'NETWORK':kind==='unsupported'?'UNSUPPORTED':'BLOCKED');render();}else flow.fail();},
-  silence:()=>{if(nameMic){endNameMic();return;}if(flow.state==="ASK_SITE_OPTIONAL"){flow.prepare();return;}silences++;if(silences===1){flow.failures++;flow.say('STILL_LISTENING',{},true);}else{voiceTurn=false;flow.reset();flow.say('STOPPED');}},
+  error:kind=>{if(nameMic){nameMic.feedback.textContent=s(kind==='not-allowed'?'BLOCKED':kind==='network'?'NETWORK':kind==='unsupported'?'UNSUPPORTED':'UNCLEAR');nameMic=null;return;}if(['not-allowed','service-not-allowed','audio-capture','network','unsupported'].includes(kind)){sessionActive=false;pausedForTyping=false;updateMic('idle');banner(kind==='network'?'NETWORK':kind==='unsupported'?'UNSUPPORTED':'BLOCKED');status(kind==='network'?'NETWORK':kind==='unsupported'?'UNSUPPORTED':'BLOCKED');render();}else flow.fail();},
+  silence:()=>{if(nameMic){endNameMic();return;}if(sessionActive&&!pausedForTyping)speech.listen(300);},
 });
 let nameMic=null;
+function updateMic(mode){
+  const mic=$('mic');
+  mic.dataset.mode=mode;
+  mic.setAttribute('aria-pressed',String(sessionActive));
+  mic.setAttribute('aria-label',s(sessionActive?'END_SESSION':'MIC',{},promptLanguage()));
+  $('meter').hidden=mode!=='listening';
+  let key=sessionActive?'SESSION_ON':'HOME';
+  if(mode==='speaking')key='SPEAKING';
+  if(mode==='listening')key=flow.state.startsWith('CONFIRM')?'SPEAK_CONFIRM':'LISTENING';
+  mic.querySelector('.mic-label').textContent=s(key,{},promptLanguage());
+  mic.querySelector('.mic-en').textContent=s(sessionActive?'END_HINT':'MIC',{},1);
+}
+function endSession(){
+  epoch++;
+  sessionActive=false;
+  pausedForTyping=false;
+  speech.cancel();
+  flow.reset();
+  status('STOPPED');
+  render();
+}
+function resumeConversation(current){
+  if(current!==epoch)return;
+  flow.answerDone();
+  if(sessionActive&&!pausedForTyping)speech.listen();
+}
 function endNameMic(text){
   if(nameMic&&text)nameMic.input.value=text;
   if(nameMic)nameMic.feedback.textContent='';
@@ -66,10 +95,17 @@ function voiceNotice(key){
   warning.textContent=key?s(key,{},promptLanguage())+((promptLanguage()&&key==='VOICE_MISSING')?'':' '+s(key,{},1)):'';
 }
 let lastStatus={key:'IDLE',values:{},acknowledge:false};
+function replyLine(key,values,acknowledge,lang){
+  const parts=[];
+  if(acknowledge)parts.push(s('MIC_ACK',{},lang));
+  parts.push(s(key,values,lang));
+  if(sessionActive && flow.state.startsWith('CONFIRM'))parts.push(s('SPEAK_CONFIRM',{},lang));
+  return parts.join(' ');
+}
 function status(key,values={},acknowledge=false){
   lastStatus={key,values,acknowledge};
   $('replay').hidden=true;
-  const line=lang=>(acknowledge?s('MIC_ACK',{},lang)+' ':'')+s(key,values,lang);
+  const line=lang=>replyLine(key,values,acknowledge,lang);
   $('status-hi').lang=speech.replyLanguage;
   $('status-en').hidden=speech.replyLanguage==='en';
   $('status-hi').textContent=line(promptLanguage());
@@ -77,31 +113,30 @@ function status(key,values={},acknowledge=false){
 }
 function speakReply(){
   const {key,values,acknowledge}=lastStatus;
-  const hindi=(acknowledge?s('MIC_ACK')+' ':'')+s(key,values);
-  const mixed=(acknowledge?s('MIC_ACK',{},2)+' ':'')+s(key,values,2);
+  const hindi=replyLine(key,values,acknowledge,0);
+  const mixed=replyLine(key,values,acknowledge,2);
   return speech.say(spokenText(hindi),$('status-en').textContent,mixed);
 }
 function banner(key){$('banner').textContent=s(key)+' '+s(key,{},1);$('banner').hidden=false;$('typed').open=true;}
-async function showMessage({key,values,listen,acknowledge}){
+async function showMessage({key,values,acknowledge}){
   const current=++epoch;
   status(key,values,acknowledge);
   trace({flowAfter:flow.state,reply:$('status-hi').textContent});
   render();
   $('replay').hidden=false;
-  if(!voiceTurn)flow.answerDone();
+  if(!sessionActive)flow.answerDone();
+  if(pausedForTyping)return;
   await speakReply();
-  if(current!==epoch)return;
-  if(listen&&voiceTurn)speech.listen();
-  else flow.answerDone();
+  resumeConversation(current);
 }
-async function receive(text,voice=false,source){
+async function receive(text,source){
   if (source) {
     if (source==='Text field' && debugging) {beginTrace(source);trace({input:text,parsed:flow.inspect(text)});}
     speech.replyLanguage=detectLanguage(text,speech.replyLanguage);
     $('typed-input').placeholder=s('EXAMPLE',{},promptLanguage());
     trace({detectedLanguage:speech.replyLanguage});
   }
-  epoch++;speech.cancel();voiceTurn=voice;$('transcript').textContent=text;await flow.receive(text);}
+  epoch++;speech.cancel();$('transcript').textContent=text;await flow.receive(text);}
 async function enhance(parsed){
   if(!llm||parsed.intent!=='log_day'||(!parsed.missing.length&&!parsed.conflicts.length&&parsed.confidence>=.8))return parsed;
   try{const r=await fetch('/api/parse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:parsed.raw}),signal:AbortSignal.timeout(9000)});if(!r.ok)return parsed;const data=await r.json();if(!data.result)return parsed;const fields={...parsed.fields};for(const k of ['employer','hours','promised','paid'])if(fields[k]===undefined&&data.result[k]!==null&&data.result[k]!==undefined)fields[k]=data.result[k];return {...parsed,fields};}catch{return parsed;}
@@ -116,12 +151,12 @@ function render(){
   const numberStep=flow.state==='ASK_MISSING'&&flow.field!=='employer'||flow.state==='RECOVERY';
   $('stepper').hidden=flow.failures<2||!numberStep;
   if(flow.failures>=2&&flow.state==='IDLE'){
-    for(const [key,run] of [['LOG_WORK',()=>flow.beginWork()],['ASK_TOTAL',()=>receive('सबका हिसाब',voiceTurn)]]){
+    for(const [key,run] of [['LOG_WORK',()=>flow.beginWork()],['ASK_TOTAL',()=>receive('सबका हिसाब')]]){
       const button=node('button',s(key)+' / '+s(key,{},1));
       button.type='button';button.onclick=run;$('choices').append(button);
     }
   }
-  if(flow.failures>=2){const options=numberStep?(flow.field==='hours'?[4,6,8,9,10,12,14,16]:[100,200,300,400,500,600,700,800]):flow.field==='employer'?store.active.map(p=>p.name):[];for(const value of options){const b=node('button',String(value));b.type='button';b.addEventListener('click',()=>receive(flow.state==='RECOVERY'?`nahi ${value}`:String(value),voiceTurn));$('choices').append(b);}}
+  if(flow.failures>=2){const options=numberStep?(flow.field==='hours'?[4,6,8,9,10,12,14,16]:[100,200,300,400,500,600,700,800]):flow.field==='employer'?store.active.map(p=>p.name):[];for(const value of options){const b=node('button',String(value));b.type='button';b.addEventListener('click',()=>receive(flow.state==='RECOVERY'?`nahi ${value}`:String(value)));$('choices').append(b);}}
   if(flow.state==='WHICH_EMPLOYER'){
     $('stepper').hidden=true;$('choices').replaceChildren();
     for(const p of flow.candidates){
@@ -166,9 +201,12 @@ function renderHistory(){
   if(!entries.length)list.append(node('p',s('EMPTY')));
 }
 $('mic').addEventListener('click',()=>{
-  epoch++;speech.cancel();silences=0;showTab('home');
-  if(!speech.supported){beginTrace('Microphone');trace({recognition:'Unsupported'});voiceTurn=false;return banner('UNSUPPORTED');}
-  voiceTurn=true;
+  if(sessionActive){endSession();return;}
+  epoch++;speech.cancel();showTab('home');
+  if(!speech.supported){beginTrace('Microphone');trace({recognition:'Unsupported'});return banner('UNSUPPORTED');}
+  sessionActive=true;
+  pausedForTyping=false;
+  updateMic('idle');
   $('banner').hidden=true;
   $('typed').open=false;
   const prompt=flow.prompt??{key:'PROMPT_START',values:{}};
@@ -177,28 +215,29 @@ $('mic').addEventListener('click',()=>{
 });
 $('replay').addEventListener('click',async()=>{
   const current=++epoch;
-  const resume=voiceTurn&&flow.message?.listen;
   await speakReply();
-  if(current!==epoch)return;
-  if(resume)speech.listen();
-  else flow.answerDone();
+  resumeConversation(current);
 });
-$('yes').addEventListener('click',()=>receive('haan',voiceTurn));$('no').addEventListener('click',()=>receive('nahi',voiceTurn));
+$('yes').addEventListener('click',()=>receive('haan'));$('no').addEventListener('click',()=>receive('nahi'));
 $('type-form').addEventListener('submit',async event=>{
   event.preventDefault();
   const text=$('typed-input').value.trim();
   if(!text)return;
   $('typed-input').value='';
+  pausedForTyping=false;
   $('typed').open=false;
-  await receive(text,false,'Text field');
+  await receive(text,'Text field');
   if(!$('home').hidden && !$('typed').open){
     $('status').focus({preventScroll:true});
     $('status').scrollIntoView({block:'center'});
   }
 });
-$('typed').addEventListener('toggle',()=>{if($('typed').open){epoch++;speech.cancel();voiceTurn=false;}});
+$('typed').addEventListener('toggle',()=>{
+  if($('typed').open){epoch++;pausedForTyping=sessionActive;speech.cancel();flow.answerDone();}
+  else if(pausedForTyping){pausedForTyping=false;if(sessionActive)speech.listen();}
+});
 $('minus').addEventListener('click',()=>{$('custom-number').value=Math.max(0,+$('custom-number').value-(flow.field==='hours'?1:50));});$('plus').addEventListener('click',()=>{$('custom-number').value=+$('custom-number').value+(flow.field==='hours'?1:50);});
-$('use-number').addEventListener('click',()=>receive(flow.state==='RECOVERY'?`nahi ${$('custom-number').value}`:$('custom-number').value,voiceTurn));
+$('use-number').addEventListener('click',()=>receive(flow.state==='RECOVERY'?`nahi ${$('custom-number').value}`:$('custom-number').value));
 function showTab(tab){
   for(const name of ['home','employers','history']){
     $(name).hidden=name!==tab;
@@ -207,14 +246,15 @@ function showTab(tab){
 }
 for(const tab of ['home','employers','history']){
   $(tab+'-tab').onclick=()=>{
-    epoch++;speech.cancel();endNameMic();voiceTurn=false;
+    if(tab==='home'&&!$('home').hidden)return;
+    epoch++;sessionActive=false;pausedForTyping=false;speech.cancel();endNameMic();
     if(tab!=='home'){flow.reset();status('IDLE');$('transcript').textContent='';render();}
     showTab(tab);
     window.scrollTo(0,0);
     if(tab==='employers')profilesUI.list();
   };
 }
-$('reset').addEventListener('click',()=>{if(!confirm(s('RESET_ASK')+'\n'+s('RESET_ASK',{},1)))return;epoch++;speech.cancel();voiceTurn=false;store.reset();flow.reset();status('IDLE');render();});
+$('reset').addEventListener('click',()=>{if(!confirm(s('RESET_ASK')+'\n'+s('RESET_ASK',{},1)))return;epoch++;sessionActive=false;pausedForTyping=false;speech.cancel();store.reset();flow.reset();status('IDLE');render();});
 const picker = $('reply-voice');
 try { speech.voiceURI = localStorage.getItem('hisaab.replyVoice') || ''; } catch {}
 function refreshVoices() {
@@ -227,9 +267,12 @@ refreshVoices();
 globalThis.speechSynthesis?.addEventListener('voiceschanged', refreshVoices);
 picker.addEventListener('change', () => {
   speech.voiceURI = picker.value;
+  speech.speaker = null;
+  speech.defaultVoiceLang = null;
   try { localStorage.setItem('hisaab.replyVoice', picker.value); } catch {}
 });
+updateMic('idle');
 $('typed-input').placeholder=s('EXAMPLE');
 $('today').textContent=new Intl.DateTimeFormat('hi-IN',{weekday:'short',day:'numeric',month:'short'}).format(new Date());status('IDLE');render();if(!speech.supported)banner('UNSUPPORTED');
 fetch('/api/health').then(r=>r.json()).then(data=>{llm=Boolean(data.llm);$('llm-status').textContent=`${s('LLM',{},1)}: ${s(llm?'ON':'OFF',{},1)}`;}).catch(()=>{$('llm-status').textContent=`${s('LLM',{},1)}: ${s('OFF',{},1)}`;});
-addEventListener('pagehide',()=>speech.cancel());
+addEventListener('pagehide',()=>{if(sessionActive)endSession();else{epoch++;speech.cancel();}});

@@ -2,6 +2,12 @@
 
 Five synthetic Hinglish recordings were fed as audio tracks to Chrome 158 on Windows against the local Docker Compose build. Microsoft Ravi generated each recording at a slightly slower speed. Chrome ran its native recognizer in `hi-IN`. Each recording started on Home with the seeded ledger. Microphone hardware, room noise, human accents and speaker volume still need a listening test on the intended device.
 
+## Hands-free conversation check
+
+In a subsequent Chrome test, one mic tap started a session with seven synthetic recordings. Chrome transcribed a ₹400 payment for Sharma ji, a rejection, a correction to ₹450 and “yes save it”. The demo balance changed from ₹1,200 to ₹750 exactly once. A follow-up balance question returned ₹750. “Stop listening” ended the session. Each spoken reply used Microsoft Ravi (English, India).
+
+Short synthetic Hindi confirmations were less reliable. Chrome sometimes heard “ji haan” as “जिहान”, leaving the payment pending and asking for another answer. A separate browser test supplied recognized “naa” and “haan” directly and verified that three quiet listening windows preserved the pending payment. These checks used synthetic audio or simulated transcripts. Human microphone performance remains unmeasured.
+
 ## What Chrome returned
 
 The first-guess column is the raw transcript. The next column lists every additional hypothesis Chrome supplied. Confidence values are rounded to three decimal places. In these five turns the app selected the first guess each time.

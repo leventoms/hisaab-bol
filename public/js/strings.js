@@ -3,6 +3,10 @@ export const strings={
   BRAND:['हिसाब बोल','HISAAB BOL'],TAGLINE:['अपनी मेहनत का हिसाब।','Your work. Your words. Your record.'],
   HOME:['बोलिए','Home'],HISTORY:['पुराना हिसाब','History'],TOTAL:['कुल बाकी','Total to receive'],DEMO:['डेमो हिसाब','Fictional demo data'],
   IDLE:['आज का हिसाब बोलिए।','Tap the mic to start'],LISTENING:['सुन रहा हूँ…','Listening — speak naturally'],SPEAKING:['सुनिए…','Reading it back'],
+  END_HINT:['“बस” बोलें या दबाकर बंद करें','Say “bas” or tap to end'],
+  END_SESSION:['बातचीत बंद करें','End conversation'],
+  SESSION_ON:['बातचीत चालू है','Conversation on'],
+  SPEAK_CONFIRM:['हाँ या ना बोलिए','Say yes or no'],
   MIC:['बोलने के लिए दबाएँ','Tap to speak'],TYPE:['लिखकर बताइए','Type instead'],INPUT:['अपना हिसाब लिखिए','Type the same sentence you would say'],SEND:['बताइए','Send'],
   YES:['हाँ','Yes'],NO:['नहीं','No'],CONFIRM_TITLE:['पहले सुनिए, फिर सेव करें','Check your entry'],PENDING:['अभी सेव नहीं हुआ','Not saved yet'],
   EMPLOYER:['किसके यहाँ','Employer'],HOURS:['घंटे','Hours'],PROMISED:['मिलने थे','Promised'],PAID:['मिले','Received'],SHORTFALL:['आज का बाकी','Today’s balance'],PAYMENT:['पुराना भुगतान','Later payment'],
@@ -48,6 +52,7 @@ export const strings={
 };
 const hinglish={
   IDLE:'Aaj ka hisaab boliye.', HOME:'Boliye', LISTENING:'Sun raha hoon…', SPEAKING:'Suniye…',
+  END_SESSION:'Baat band karein', SESSION_ON:'Baat chal rahi hai', SPEAK_CONFIRM:'Haan ya naa boliye',
   MIC_ACK:'Haan, aapki baat samajh aayi.', PROMPT_START:'Boliye, aaj kis ke yahaan kaam kiya? Hours aur payment bataiye.',
   VOICE_HELP:'Apne work hours aur payment bataiye, ya poochhiye “kitna balance baaki hai?”',
   ASK_EMPLOYER:'Kis employer ke yahaan kaam kiya?', ASK_HOURS:'Kitne hours kaam kiya?',

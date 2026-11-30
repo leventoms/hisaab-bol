@@ -141,18 +141,47 @@ test('both spellings of advance map to the amount paid and equal coverage keeps 
   assert.equal(chooseTranscript(alternatives,parse,true).parsed.fields.paid,400);
 });
 
-test('an English turn automatically uses English playback and the next microphone hint', async t => {
+test('a pinned Hindi speaker reads the English reply and the next recognition hint is English', async t => {
   const x=setup(t);
   globalThis.speechSynthesis.getVoices=()=>[{lang:'hi-IN',voiceURI:'Hindi'},{lang:'en-IN',voiceURI:'English'}];
   x.speech.voiceURI='Hindi';
   x.speech.replyLanguage='en';
   const done=x.speech.say('कितने घंटे?','How many hours?','Kitne hours?');
   assert.equal(x.utterance.text,'How many hours?');
-  assert.equal(x.utterance.lang,'en-IN');
+  assert.equal(x.utterance.lang,'hi-IN');
   x.utterance.onend();
   await done;
   x.speech.listen();
   x.speech.listenTimer.fn();
   assert.equal(x.rec.lang,'en-IN');
   x.speech.cancel();
+});
+
+test('automatic speaker remains the same across language switches and voice list refreshes', async t => {
+  const x=setup(t);
+  const hindi={name:'First Hindi',lang:'hi-IN',voiceURI:'A'};
+  const english={name:'English',lang:'en-IN',voiceURI:'B'};
+  const replacement={name:'Second Hindi',lang:'hi-IN',voiceURI:'C'};
+  let voices=[hindi,english];
+  globalThis.speechSynthesis.getVoices=()=>voices;
+  for(const [lang,expected] of [['hi','बोलिए'],['en','Speak'],['hi-Latn','Boliye']]){
+    x.speech.replyLanguage=lang;
+    const done=x.speech.say('बोलिए','Speak','Boliye');
+    assert.equal(x.utterance.voice,hindi);
+    assert.equal(x.utterance.text,expected);
+    x.utterance.onend();
+    await done;
+    voices=[replacement,english,hindi];
+  }
+});
+
+test('spoken yes and no variants are explicit, and a correction still needs confirmation', () => {
+  for(const text of ['haan','haan ji','जी हाँ','हाँ सेव कर दो','yes save it']){
+    assert.equal(parse(text,{confirmation:true}).intent,'yes',text);
+  }
+  for(const text of ['naa','ना','नहीं','naa galat hai','no']){
+    assert.equal(parse(text,{confirmation:true}).intent,'no',text);
+  }
+  assert.equal(parse('naa 450 diye',{confirmation:true}).intent,'correction');
+  assert.equal(parse('जिहान',{confirmation:true}).intent,'unknown');
 });

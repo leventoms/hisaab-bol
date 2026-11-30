@@ -1,11 +1,11 @@
 import {normalize,replaceNumbers,parseNumber} from './numbers.js';
 import {detectLanguage,englishSpellingsIn} from './language.js';
 export const required=['employer','hours','promised','paid'];
-export const yesWords=['haan','haa','han','ha','ji','ji haan','theek hai','thik hai','ok','okay','sahi','kar do','हाँ','हां','जी','ठीक है','सही','कर दो','yes','haan save karo','haan save kar do','yes save it','हाँ सेव कर दो','हां सेव करो'];
-export const noWords=['nahi','nahin','na','galat','ruko','mat karo','नहीं','ना','ग़लत','गलत','रुको','मत करो','no'];
+export const yesWords=['haan','haa','han','ha','ji','ji haan','theek hai','thik hai','ok','okay','sahi','kar do','हाँ','हां','हा','हाँ जी','हांजी','haan ji','hanji','यस','येस','जी हाँ','जी','ठीक है','सही','कर दो','yes','haan save karo','haan save kar do','han save kar do','haan ji save kar do','yes save it','हाँ सेव कर दो','हां सेव करो','हां जी सेव कर दो','हां सेव करदो','यस सेव इट'];
+export const noWords=['nahi','nahin','na','naa','नो','galat','ruko','mat karo','नहीं','ना','ग़लत','गलत','रुको','मत करो','no'];
 const yes=new Set(yesWords.map(normalize)), no=noWords.map(normalize).sort((a,b)=>b.length-a.length);
 const units='(?:rupaye|rupay|rupees?|rs|रुपीज|रुपये|रुपए|रुपया|रुपयों)';
-const contexts={hours:'(?:ghante|ghanta|ghanton|घंटे|घंटा|घंटों|hours?|hrs|आवर्स|ऑवर्स|हॉर्स(?= काम))',promised:'(?:milne the|milne tha|मिलने थे|मिलने थे|tay tha|तय था|banta tha|बनता था|promise|promised|प्रॉमिस|प्रॉमिस्ड|प्रोमाइज्ड|प्रॉमिज्ड|dihadi|दिहाडी)',paid:'(?:diye|diya|दिए|दिये|दिया|mile|मिले|mila|मिला|liye|लिए|advance|एडवांस(?:्ड)?|ऐडवांस|अडवांस|paid(?: me)?|pay kiye|pay kiya|received|पे किए|पे किये|रिसीव हुए|पेड)'};
+const contexts={hours:'(?:ghante|ghanta|ghanton|घंटे|घंटा|घंटों|hours?|hrs|आवर्स|ऑवर्स|हॉर्स(?= काम))',promised:'(?:milne the|milne tha|मिलने थे|मिलने थे|tay tha|तय था|banta tha|बनता था|promise|promised|प्रॉमिस|प्रॉमिस्ड|प्रोमाइज्ड|प्रॉमिज्ड|dihadi|दिहाडी)',paid:'(?:diye|diya|दिए|दिये|दिया|mile|मिले|mila|मिला|liye|लिए|advance|एडवांस(?:्ड)?|ऐडवांस|अडवांस|paid(?: me)?|pay kiye|pay kiya|received|रिसीवड|रिसीव्ड|पे किए|पे किये|रिसीव हुए|पेड)'};
 const num='(-?\\d+(?:\\.\\d+)?)';
 function fieldsFrom(t) {
   const fields={},conflicts=[];
@@ -63,7 +63,7 @@ export function parse(text,{confirmation=false,field=null}={}) {
   }
   let intent='unknown';
   const negative=no.some(w=>normalized===w||normalized.startsWith(w+' '));
-  if(yes.has(normalized)) intent='yes';
+  if(yes.has(normalize(raw))||yes.has(normalized)) intent='yes';
   else if(negative){intent='no';if(confirmation && /\d/.test(t)){intent='correction';if(!['hours','promised','paid'].some(k=>k in fields)){const ns=t.match(/-?\d+(?:\.\d+)?/g);if(ns?.length===1) fields.paid=+ns[0];}}}
   else if(/(?:kitne din|कितने दिन)/u.test(t)&&/(hafte|हफ्ते|mahine|महीने|aaj|आज|kal|कल|week)/u.test(t)) intent='query_days';
   else if(collective)intent='query_all';

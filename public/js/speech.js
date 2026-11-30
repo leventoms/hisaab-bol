@@ -41,13 +41,17 @@ export class Speech {
     const voices = replyVoices(installed);
     const target = this.replyLanguage === 'hi' ? 'hi' : 'en';
     const matching = voices.filter(v => v.lang.toLowerCase().startsWith(target));
-    const voice = matching.find(v => v.voiceURI === this.voiceURI) || matching[0] || voices[0];
-    if (installed.length && !voice) {
+    if (!this.speaker && !this.defaultVoiceLang && voices.length) {
+      this.speaker = voices.find(v => v.voiceURI === this.voiceURI) || matching[0] || voices[0];
+    }
+    const voice = this.speaker;
+    if (installed.length && !voice && !this.defaultVoiceLang) {
       this.trace?.({playback:'No Hindi or English voice available'});
       this.voiceMissing();
       return false;
     }
-    const lang = voice?.lang || (target === 'hi' ? 'hi-IN' : 'en-IN');
+    if (!voice) this.defaultVoiceLang ??= target === 'hi' ? 'hi-IN' : 'en-IN';
+    const lang = voice?.lang || this.defaultVoiceLang;
     const englishVoice = /^en/i.test(lang);
     const reply = this.replyLanguage === 'en' ? englishText :
       this.replyLanguage === 'hi-Latn' ? hinglishText : text;
@@ -103,13 +107,14 @@ export class Speech {
     });
   }
 
-  listen() {
+  listen(minDelay = 0) {
     if (this.speaking) return;
     this.stopListening();
     this.beginTrace?.();
     if (!this.supported) { this.error('unsupported'); return; }
     const remaining = this.lastOutputEnd === null ? 0 : 450 - (performance.now() - this.lastOutputEnd);
-    if (remaining > 0) this.listenTimer = setTimeout(() => this.startRecognition(), remaining);
+    const delay = Math.max(minDelay, remaining);
+    if (delay > 0) this.listenTimer = setTimeout(() => this.startRecognition(), delay);
     else this.startRecognition();
   }
 
@@ -163,7 +168,8 @@ export class Speech {
         playbackEndToListenMs:this.lastOutputEnd === null ? null : Math.round(performance.now() - this.lastOutputEnd)});
       this.lastOutputEnd = null;
       this.mode('listening');
-      arm(finish, 8000);
+      if (this.keepListening?.()) clearTimeout(this.listenTimer);
+      else arm(finish, 8000);
       this.startMeter(rec);
     };
     rec.onspeechstart = () => { if (!stopping) arm(stop, 30000); };
@@ -186,8 +192,8 @@ export class Speech {
       if (event.error === 'no-speech' && segments.length) return finish();
       release();
       this.trace?.({recognition:event.error});
-      if (event.error === 'no-speech') this.silence();
-      else if (event.error !== 'aborted') this.error(event.error);
+      if (event.error === 'no-speech' || event.error === 'aborted') this.silence();
+      else this.error(event.error);
     };
     rec.onend = () => {
       if (!stopping && !resumed && segments.length && segments.every(s => s.final) &&
@@ -198,7 +204,7 @@ export class Speech {
       }
       finish();
     };
-    try { arm(finish, 8000); rec.start(); }
+    try { arm(finish, this.keepListening?.() ? 30000 : 8000); rec.start(); }
     catch { release(); this.trace?.({recognition:'Start failed'}); this.error('unsupported'); }
   }
   async startMeter(rec){

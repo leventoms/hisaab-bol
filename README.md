@@ -2,6 +2,15 @@
 
 A voice-first wage ledger for daily-wage workers in India who cannot comfortably read or write. Say what you worked, what was promised, and what you received in Hindi or Hinglish. Hear the figures back, say **haan**, and ask for an employer's balance later. The app records figures; it offers no legal or financial advice and is not legal proof of wages.
 
+## Submission
+
+- [Idea deck (PDF)](docs/Hisaab-Bol.pdf) — problem, solution, addressable market, dependencies and proposed rollout.
+- [Hinglish recording script (PDF)](docs/Hisaab-Bol-Recording-Pitch.pdf) — one-page presenter copy with screen cues and timed mic commands. Target 2 minutes 15 seconds.
+
+## How I used Wispr Flow
+
+I used Wispr Flow desktop dictation during development to try a real Hinglish question in Hisaab Bol’s **लिखकर बताइए** field. I dictated “Sharma ji ke yahan kitna balance hai?” while Sharma ji’s balance was visible on Home. The app said it couldn’t find his record, and I heard no answer. I reported both problems. That question became a regression test for employer lookup, and submitting dictated text now triggers spoken read-back. Hisaab Bol’s own mic and speaker use the browser’s speech APIs. [Balance-question regression test](test/hinglish.test.js)
+
 ## Run it
 
 ```sh
@@ -40,15 +49,15 @@ The footer reports `LLM: on/off` based on key configuration, not a successful mo
 
 ## Try it in 60 seconds
 
-Tap the microphone and ask in Hindi, English or Hinglish. The app uses the words in each transcript to choose the reply language. Hindi and Hinglish use the Hindi recognition hint, and a detected English turn sets the next microphone turn to Indian English. Typed and desktop-dictated input follow the same rules. Try “Aaj eight hours kaam kiya, six hundred fifty rupees promised the, Sharma ji ne four hundred pay kiye.” To correct the amount received, say “No, four hundred fifty received”. Say “haan save kar do” to save. Short confirmations, amounts and names keep the current conversation language.
+Tap the microphone once and ask in Hindi, English or Hinglish. After each reply the app listens again, including after saving an entry, answering a question or waiting through silence. Say **बस**, **bas ho gaya** or **stop listening**, or tap the active microphone to end the conversation. Ending discards an unconfirmed entry. The app uses the words in each transcript to choose the reply language. Hindi and Hinglish use the Hindi recognition hint, and a detected English turn sets the next microphone turn to Indian English. Typed and desktop-dictated input follow the same rules. Try “Aaj eight hours kaam kiya, six hundred fifty rupees promised the, Sharma ji ne four hundred pay kiye.” To correct the amount received, say “No, four hundred fifty received”. Say “haan save kar do” to save. Short confirmations, amounts and names keep the current conversation language.
 
 Start with the fictional demo balance of **₹1,200**. History → **डेमो वापस लाएँ** restores it if needed; this removes entries you added.
 
 1. Tap the large microphone button. Say: **“Aaj 8 ghante kaam kiya, 650 rupaye milne the, Sharma ji ne 400 diye.”**
-2. Listen to the read-back. Say **“haan”**. The balance is now **₹1,450**, across **6 distinct work dates**.
-3. Tap the mic: **“Sharma ji ka kitna baaki hai?”**
-4. Tap the mic: **“Sharma ji ne 500 diye.”** Confirm **“haan”**. The balance becomes **₹950**.
-5. Tap the mic: **“Sabka hisaab.”**
+2. Listen to the read-back. Say **“haan”**. The balance is now **₹1,450**, including the new **₹250** shortfall.
+3. Ask **“Sharma ji ka kitna baaki hai?”**
+4. Say **“Sharma ji ne 500 diye.”** Confirm **“haan”**. The balance becomes **₹950**.
+5. Say **“Sabka hisaab.”**
 
 To try a correction, start another work entry using the first sentence, then say **“nahi, 450 diye”** during confirmation. The app reads the corrected entry back and still waits for **haan**. A bare **nahi** asks which field is wrong. Missing fields are requested one at a time: employer, hours, promised, received.
 
@@ -60,11 +69,11 @@ Open `/?debug=1` and tap the microphone. Below the Home panels, Voice diagnostic
 
 [Five Chrome recordings and their diagnostic traces](docs/VOICE_CHECK.md) show examples from the Docker build.
 
-Try a balance question, a payment, and a work entry with a short pause between the promised and paid amounts. The microphone allows about 1.5 seconds for another phrase. For ledger dictation the app favors alternatives that fill more unambiguous fields. Confirmation uses Chrome’s first guess. In diagnostics, choose **Read-aloud voice** to test another installed Hindi or English voice, then tap **Hear again**.
+Try a balance question, a payment, and a work entry with a short pause between the promised and paid amounts. The microphone allows about 1.5 seconds for another phrase. For ledger dictation the app favors alternatives that fill more unambiguous fields. Confirmation uses Chrome’s first guess. The same system voice reads subsequent replies even when their language changes. In diagnostics, choose **Read-aloud voice** to test another installed Hindi or English voice, then tap **Hear again**.
 
 ## Using the three screens
 
-On Home, the balance and latest saved entry sit beside the microphone on desktop and stack on phones. A typed entry moves focus to the confirmation card so you can review the amounts before choosing Yes or No. Employers shows the worksite and amount owed on each card. History groups dated entries by employer. Use the bottom navigation on phones or the header navigation on desktop.
+On Home, the balance and latest saved entry sit beside the microphone on desktop and stack on phones. A typed entry brings the reply into view and shows a confirmation card when figures are ready to review. Employers shows the worksite and amount owed on each card. History groups dated entries by employer. Use the bottom navigation on phones or the header navigation on desktop.
 
 ## Employers
 
@@ -88,11 +97,11 @@ Balances equal promised minus received, minus later payments. Negative employer 
 
 ## Dependencies and limits
 
-- Chrome/Edge and internet are needed for browser speech recognition. Chrome sends audio to Google's servers; vendor service availability varies. `http://localhost` works without HTTPS. A phone accessing a computer's LAN IP generally needs HTTPS instead.
-- Hindi speech synthesis depends on voices installed on the device. If unavailable, the app uses an available voice and shows a warning with large text. Device audio and live ASR still need a human check before recording.
+- Chrome/Edge and internet are needed for browser speech recognition. Chrome may use Google’s speech service; vendor service availability varies. `http://localhost` works without HTTPS. A phone accessing a computer's LAN IP generally needs HTTPS instead.
+- Hindi speech synthesis depends on voices installed on the device. If unavailable, the app uses an available voice and shows a warning with large text. Recognition quality and audible playback depend on the device and environment.
 - Profiles and entries are stored under `hisaabbol.v2`. On first upgrade, the app links existing entries to profile IDs, merges equivalent legacy spellings, and leaves `hisaabbol.v1` untouched as a local backup. Clearing browser data, changing browser/profile/device or using private browsing can lose records. There is no account, authentication, sync, server database or off-device backup. Storage failure falls back to memory with a warning.
 - Rules cover common Hindi/Hinglish phrases, not all Hindi. Employer matching is approximate and asks about uncertain matches. Work dates are today; backdating and arbitrary date-range queries are not implemented. Day questions currently use the rolling seven-day window.
-- Zero recognition confidence means unknown, not low. Values strictly between 0 and 0.6 trigger retry. Eight seconds of silence prompts once; a second silent window ends the turn without saving. Two unclear attempts at a numeric step reveal common amounts and a custom stepper.
+- Zero recognition confidence means unknown, not low. Values strictly between 0 and 0.6 trigger retry. Quiet microphone windows restart listening and preserve the pending entry. Two unclear attempts at a numeric step reveal common amounts and a custom stepper.
 - All five seeded records are fictional. There is no claim that an employer agrees with the figures, that a debt is legally enforceable, or that any wages have been recovered.
 
 ## Tests and verification
@@ -101,22 +110,10 @@ Balances equal promised minus received, minus later payments. Negative employer 
 npm test
 ```
 
-Node's built-in test runner covers all 0–100 numbers in both scripts, fractions, parsing traps, matching, ledger maths, explicit confirmation and mocked speech/LLM failures. Browser checks exercised the typed workflow, persistence, simulated voice turns, denied mic, and recovery controls. These simulated voice checks do **not** establish real recognition accuracy. See [the verification checklist](docs/QA.md).
+Node's built-in test runner covers all 0–100 numbers in both scripts, fractions, parsing traps, matching, ledger maths, explicit confirmation and mocked speech/LLM failures. Browser checks exercised the typed workflow, persistence, simulated voice turns, denied mic, and recovery controls. These simulated voice checks do **not** establish real recognition accuracy. The [voice check](docs/VOICE_CHECK.md) includes five synthetic recordings and Chrome’s actual transcripts.
 
-**Container verification, 30 November 2026.** A clean source copy with no `.env`, `node_modules` or API key started with Compose. The health check passed, and a browser confirmed a demo entry and retained the ₹1,450 balance after reload. A separate container also answered the health check on a host-assigned `PORT=10000`. The automated suite passed 93 tests and skipped one awaiting author recordings.
+**Container verification, 30 November 2026.** A clean source copy with no `.env`, `node_modules` or API key started with Compose. The health check passed, and a browser confirmed a demo entry and retained the ₹1,450 balance after reload. A separate container also answered the health check on a host-assigned `PORT=10000`. The final local suite passed 104 tests and skipped one evaluation awaiting human transcripts.
+
+For the one-speaker parser evaluation, open `/capture.html` in Chrome, read the 30 prompts and save the download as `eval/transcripts.json`. Run `npm run eval`. The sample-only check is `npm run eval -- --sample`. A complete human dataset produces the baseline and accuracy reports in `docs/`.
 
 On this Windows machine, antivirus software re-signs npm HTTPS traffic. For the initial dependency download we supplied its trusted root certificate as a BuildKit secret. The clean-copy check reused the resulting dependency layer. If your Docker environment uses a similar TLS proxy, supply your administrator-approved PEM during the first build with `docker build --secret id=npm_ca,src=/path/to/root.pem -t hisaab-bol .`, then run Compose. Normal hosts use the default build. The certificate is mounted only for dependency installation.
-
-## Built with Wispr Flow
-
-I used Wispr Flow on my desktop to dictate a Hinglish balance question into Hisaab Bol’s “लिखकर बताइए” field during testing. I asked “Sharma ji ke yahan kitna balance hai?” The app showed a record-missing message even though Sharma ji had a balance, and I heard no reply. That test helped me identify two things to fix before the demo: finding the right employer and reading the answer aloud. Hisaab Bol’s built-in microphone and spoken replies use the browser’s speech APIs.
-
-## Not implemented
-
-WhatsApp voice notes; missed-call/IVR access; additional languages; shared employer ledger copy. These are roadmap proposals, not current functionality.
-
-## Submission material
-
-- [Submission deck (PDF)](docs/Hisaab-Bol.pdf) · [Editable PowerPoint](docs/Hisaab-Bol.pptx) · [Slide outline and research sources](docs/DECK.md).
-- [2–3 minute video script](docs/VIDEO_SCRIPT.md), including an honest typed-fallback plan.
-- Adittya: **please proofread `public/js/strings.js` before recording**. You own the video recording/upload, public GitHub push, and submission before **30 November, 11:59 PM**.
