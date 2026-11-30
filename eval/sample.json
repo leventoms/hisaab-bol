@@ -1,0 +1,91 @@
+{
+  "meta": {
+    "createdAt": "2026-11-30T00:00:00Z",
+    "speakers": 1,
+    "userAgent": "HAND-MADE TEST FIXTURE",
+    "devices": [
+      "fixture"
+    ]
+  },
+  "items": [
+    {
+      "id": "p01",
+      "split": "dev",
+      "expected": {
+        "intent": "log_day",
+        "employer": "Sharma ji",
+        "hours": 8,
+        "promised": 650,
+        "paid": 400
+      },
+      "context": null,
+      "transcript": "आज 8 घंटे काम किया 650 रुपये मिलने थे शर्मा जी ने 400 दिए",
+      "alternatives": [
+        {
+          "text": "आज 8 घंटे काम किया 650 रुपये मिलने थे शर्मा जी ने 400 दिए",
+          "confidence": 0
+        }
+      ],
+      "condition": "quiet",
+      "pace": "normal",
+      "device": "fixture",
+      "skipped": false
+    },
+    {
+      "id": "p11",
+      "split": "dev",
+      "expected": {
+        "intent": "correction",
+        "paid": 450
+      },
+      "context": {
+        "lastReadback": "log_day"
+      },
+      "transcript": "nahi 400 diye",
+      "alternatives": [
+        {
+          "text": "nahi 400 diye",
+          "confidence": 0
+        },
+        {
+          "text": "nahi 450 diye",
+          "confidence": 0
+        }
+      ],
+      "condition": "quiet",
+      "pace": "normal",
+      "device": "fixture",
+      "skipped": false
+    },
+    {
+      "id": "p04",
+      "split": "holdout",
+      "expected": {
+        "intent": "payment",
+        "employer": "Yadav ji",
+        "paid": 250
+      },
+      "context": null,
+      "transcript": "",
+      "alternatives": [],
+      "condition": "quiet",
+      "pace": "normal",
+      "device": "fixture",
+      "skipped": false
+    },
+    {
+      "id": "p08",
+      "split": "holdout",
+      "expected": {
+        "intent": "query_all"
+      },
+      "context": null,
+      "transcript": "",
+      "alternatives": [],
+      "condition": "quiet",
+      "pace": "normal",
+      "device": "fixture",
+      "skipped": true
+    }
+  ]
+}

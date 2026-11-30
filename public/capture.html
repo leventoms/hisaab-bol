@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transcript capture · Hisaab Bol</title>
+<style>
+:root{font:17px/1.5 system-ui,sans-serif;color:#142f25;background:#f2f5f3}body{background:white;margin:0 auto;padding:1.3rem;max-width:44rem;min-height:100vh;box-sizing:border-box}h1{font-size:1.65rem}h2{font-size:1.45rem}fieldset{display:flex;flex-wrap:wrap;gap:.8rem;border:1px solid #b6cbbf}label{display:grid;flex:1 1 9rem}input,select,button{box-sizing:border-box;font:inherit;padding:.55rem;border:1px solid #94ae9e;border-radius:.45rem;max-width:100%}button{cursor:pointer;min-height:56px;margin:.2rem 0;background:#eff5f1}button:disabled{opacity:.55;cursor:default}#mic{background:#154e3b;color:white;padding-inline:1.4rem}#notice{background:#fff1ce;padding:.6rem}output{display:block;border-left:4px solid #63977b;padding:.65rem;min-height:1.5rem}small{color:#456052}
+</style></head><body>
+<h1>Hindi transcript capture</h1><p>Read each prompt aloud in Chrome. Only text and session details go into the download. Chrome may send speech to its recognition service. Download before closing or refreshing this tab.</p>
+<fieldset id="settings"><legend>Session conditions</legend>
+<label>Condition<select id="condition"><option>quiet</option><option>fan_or_tv</option><option>street_or_outdoor</option></select></label>
+<label>Pace<select id="pace"><option>normal</option><option>fast</option></select></label>
+<label>Device label<input id="device" maxlength="100" required placeholder="Laptop mic + Chrome"></label></fieldset>
+<p id="progress"></p><p id="context"></p><h2 id="prompt"></h2>
+<button id="mic">Start microphone</button> <button id="retake">Retake</button>
+<p id="notice" role="alert" hidden></p><p id="status" role="status"></p><output id="transcript" aria-label="Chrome transcript"></output>
+<p><button id="back">Back</button> <button id="next">Next</button> <button id="skip">Skip</button></p>
+<button id="download">Download transcripts.json</button><script type="module" src="/js/capture.js"></script></body></html>
