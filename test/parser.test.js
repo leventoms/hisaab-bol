@@ -1,0 +1,13 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {parse,yesWords,noWords} from '../public/js/parser.js';
+for(const [text,employer] of [['Aaj 8 ghante kaam kiya, 650 rupaye milne the, Sharma ji ne 400 diye','Sharma ji'],['आज 8 घंटे काम किया 650 रुपये मिलने थे शर्मा जी ने 400 दिए','शर्मा जी']])test(text,()=>{const p=parse(text);assert.equal(p.intent,'log_day');assert.deepEqual(p.fields,{hours:8,promised:650,paid:400,employer});assert.deepEqual(p.missing,[]);});
+for(const s of ['aaj 8 ghante kaam kiya, 650 milne the, 400 mile, malik se','आज 8 घंटे काम किया 650 मिलने थे 400 मिले मालिक से'])test('mile trap '+s,()=>{assert.equal(parse(s).fields.promised,650);assert.equal(parse(s).fields.paid,400);});
+test('payment',()=>{assert.equal(parse('Sharma ji ne 500 diye').intent,'payment');assert.equal(parse('Sharma ji ne 500 diye').amount,500);});
+for(const [s,i] of [['Sharma ji ka kitna baaki hai','query_balance'],['शर्मा जी का कितना बाकी है','query_balance'],['pichle hafte kitne din kaam kiya','query_days'],['sabka hisaab','query_all'],['kitna baaki hai','query_all']])test(s,()=>assert.equal(parse(s).intent,i));
+test('correction',()=>{const p=parse('nahi, 450 diye',{confirmation:true});assert.equal(p.intent,'correction');assert.equal(p.fields.paid,450);assert.equal(parse('nahi 450',{confirmation:true}).fields.paid,450);});
+test('yes/no lexicons',()=>{for(const s of yesWords)assert.equal(parse(s).intent,'yes',s);for(const s of noWords)assert.equal(parse(s).intent,'no',s);});
+test('missing order',()=>assert.deepEqual(parse('aaj 8 ghante kaam kiya').missing,['employer','promised','paid']));
+test('number-only answer stays in requested field',()=>assert.equal(parse('paanch sau',{field:'promised'}).fields.promised,500));
+test('fractional hours and mixed scripts',()=>assert.equal(parse('saade chaar ghante kaam kiya').fields.hours,4.5));
+test('conflicting amounts flagged',()=>assert.deepEqual(parse('8 ghante 650 milne the 400 diye 450 diye').conflicts,['paid']));
+test('negative figures retain their sign for validation',()=>assert.equal(parse('Sharma ji ne -400 diye').fields.paid,-400));
+test('saath in employer context is not sixty',()=>assert.equal(parse('ke saath Sharma ji kaam kiya').fields.employer,'Sharma ji'));

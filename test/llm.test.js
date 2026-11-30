@@ -1,0 +1,6 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {fallback,validateResult} from '../llm.js';
+test('no key makes no external call',async()=>assert.equal(await fallback('8 ghante',{key:'',request:()=>assert.fail('Unexpected request')}),null));
+test('complete and non-work intents never call model',async()=>{for(const text of ['sabka hisaab','Sharma ji ne 500 diye','8 ghante 650 milne the Sharma ji ne 400 diye'])assert.equal(await fallback(text,{key:'test-key',request:()=>assert.fail('Unexpected request')}),null);});
+test('fences stripped and nulls preserved',()=>assert.deepEqual(validateResult('```json\n{"intent":"log_day","hours":4.5,"paid":400}\n```'),{intent:'log_day',employer:null,hours:4.5,promised:null,paid:400}));
+test('invalid types and ranges rejected',()=>{for(const data of [{intent:'payment'},{intent:'log_day',hours:25},{intent:'log_day',paid:'400'},{intent:'log_day',paid:-1},{intent:'log_day',promised:2.5}])assert.throws(()=>validateResult(JSON.stringify(data)));});
+test('failed or malformed responses preserve rule fallback',async()=>{for(const request of [async()=>{throw new Error('offline');},async()=>({ok:false}),async()=>({ok:true,json:async()=>({content:[{type:'text',text:'not JSON'}]})})])assert.equal(await fallback('8 ghante',{key:'test-key',request}),null);});
