@@ -3,3 +3,7 @@ node_modules
 .env
 work
 *.log
+docs/
+test/
+eval/
+.env.*

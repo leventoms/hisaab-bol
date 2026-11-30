@@ -11,4 +11,5 @@ app.post('/api/parse', async (req,res) => {
 });
 app.use(express.static(fileURLToPath(new URL('./public', import.meta.url))));
 app.use((error,_req,res,_next)=>res.status(error.status===413?413:400).json({error:'Invalid request.'}));
-app.listen(3000, '0.0.0.0', () => console.log('Hisaab Bol: http://localhost:3000'));
+const port = Number(process.env.PORT || 3000);
+app.listen(port, '0.0.0.0', () => console.log('Hisaab Bol listening on port ' + port));

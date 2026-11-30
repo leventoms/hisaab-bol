@@ -10,3 +10,34 @@ test('fuzzy query resolves with yes; queries never write',async()=>{const {store
 test('two failures remain at same missing step',async()=>{const {flow}=setup();await flow.receive('8 ghante');await flow.receive('Sharma ji');await flow.receive('hmm');await flow.receive('hmm');assert.equal(flow.failures,2);assert.equal(flow.field,'paid');});
 test('invalid amounts also accumulate recovery attempts',async()=>{const {flow}=setup();await flow.receive('8 ghante');await flow.receive('Sharma ji');await flow.receive('-100');await flow.receive('-100');assert.equal(flow.failures,2);assert.equal(flow.field,'paid');});
 test('advance readback never calls negative shortfall a debt',async()=>{const {flow}=setup();await flow.receive('8 ghante 500 milne the Sharma ji ne 600 diye');await flow.receive('haan');assert.equal(flow.message.key,'READBACK_ADVANCE');assert.equal(flow.message.values.advance,100);});
+
+test('mic checks acknowledge the transcript and return to the current question',async()=>{
+  const {flow,store}=setup();
+  for(const check of ['क्या मेरी आवाज़ आ रही है?', 'kya meri awaaz aa rahi hai', 'Can you hear me?']){
+    await flow.receive(check);
+    assert.equal(flow.message.acknowledge,true);
+    assert.equal(flow.message.key,'PROMPT_START');
+    assert.equal(flow.message.listen,true);
+  }
+  await flow.receive('8 ghante');
+  await flow.receive('क्या मेरी आवाज आ रही है');
+  assert.equal(flow.message.key,'ASK_EMPLOYER');
+  assert.equal(flow.pending.employer,undefined);
+  await flow.receive('Sharma ji');
+  await flow.receive('400');
+  await flow.receive('mic check');
+  assert.equal(flow.message.key,'READBACK');
+  assert.equal(store.entries.length,5);
+  await flow.receive('haan');
+  assert.equal(store.entries.length,6);
+});
+test('unrelated speech gives guidance and guided entry starts with an employer',async()=>{
+  const {flow,store}=setup();
+  await flow.receive('hello');
+  assert.equal(flow.message.key,'PROMPT_START');
+  await flow.receive('weather tomorrow');
+  assert.equal(flow.message.key,'VOICE_HELP');
+  flow.beginWork();
+  assert.equal(flow.message.key,'ASK_EMPLOYER');
+  assert.equal(store.entries.length,5);
+});

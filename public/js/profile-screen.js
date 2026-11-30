@@ -10,15 +10,25 @@ function element(tag,text,className){
 }
 function bilingual(key){return s(key)+' / '+s(key,{},1);}
 function action(key,onClick,style='secondary'){
-  const button=element('button',bilingual(key),style);
+  const button=element('button',null,style);
+  button.append(element('strong',s(key)),element('small',s(key,{},1)));
   button.type='button';button.onclick=onClick;return button;
+}
+const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('hi',{granularity:'grapheme'}):null;
+function initial(name){
+  return segmenter?segmenter.segment(name.trim())[Symbol.iterator]().next().value?.segment:Array.from(name.trim())[0];
 }
 export function profileScreen({root,store,entryRow,render,dictate,stop}){
   const rows=id=>store.entries.filter(e=>e.employerId===id).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));
   const label=p=>displayProfile(p,store.active);
   function list(){
     stop();
-    root.replaceChildren(element('h2',bilingual('EMPLOYERS')),action('NEW_PROFILE',()=>form(),'primary'));
+    const bar=element('div',null,'page-title');
+    const heading=element('div');
+    heading.append(element('h2',s('EMPLOYERS')),element('p',s('EMPLOYERS',{},1)));
+    bar.append(heading,action('NEW_PROFILE',()=>form(),'primary'));
+    const grid=element('div',null,'profile-grid');
+    root.replaceChildren(bar,grid);
     const cards=store.active.map(profile=>({profile,totals:summary(store.entries,profile.id)}));
     cards.sort((a,b)=>b.totals.balance-a.totals.balance);
     for(const {profile,totals} of cards){
@@ -29,8 +39,10 @@ export function profileScreen({root,store,entryRow,render,dictate,stop}){
       if(profile.site || label(profile)!==profile.name)title.append(element('span',profile.site||label(profile)));
       const amount=element('span',null,'profile-money');
       amount.append(element('strong',money(totals.advance||totals.balance)),element('small',s(totals.advance?'ADVANCE_LABEL':'TOTAL')));
-      card.append(title,amount,element('small',s('LAST_ENTRY')+' · '+(rows(profile.id)[0]?.date??s('NONE'))));
-      root.append(card);
+      const mark=element('span',initial(profile.name),'monogram');
+      mark.setAttribute('aria-hidden','true');
+      card.append(mark,title,amount,element('small',s('LAST_ENTRY')+' · '+(rows(profile.id)[0]?.date??s('NONE'))));
+      grid.append(card);
     }
     if(!cards.length)root.append(element('p',bilingual('NO_PROFILES')));
   }
@@ -38,7 +50,7 @@ export function profileScreen({root,store,entryRow,render,dictate,stop}){
     stop();
     const totals=summary(store.entries,profile.id);
     const header=element('div',null,'profile-header');
-    header.append(element('h2',label(profile)));
+    header.append(element('h2',profile.site?profile.name:label(profile)));
     if(profile.site)header.append(element('p',profile.site));
     header.append(element('p',bilingual('DAILY_RATE')+' · '+(profile.dailyRate==null?s('NONE'):money(profile.dailyRate))),
       element('strong',money(totals.balance)),element('span',bilingual('TOTAL')),
@@ -51,7 +63,11 @@ export function profileScreen({root,store,entryRow,render,dictate,stop}){
     controls.append(action('ARCHIVE',()=>confirmAction('ARCHIVE_ASK',{name:label(profile)},()=>{store.archive(profile.id);render();list();},()=>detail(profile))));
     root.append(controls);
     const entries=rows(profile.id);
-    if(entries.length)root.append(...entries.map(entryRow));else root.append(element('p',bilingual('EMPTY')));
+    if(entries.length){
+      const ledger=element('div',null,'detail-entries');
+      ledger.append(...entries.map(entryRow));
+      root.append(ledger);
+    }else root.append(element('p',bilingual('EMPTY')));
   }
   function confirmAction(key,values,yes,no){
     root.replaceChildren(element('h2',s(key,values)),element('p',s(key,values,1)),action('YES',yes,'primary'),action('NO',no));

@@ -17,18 +17,30 @@ npm ci
 npm start
 ```
 
+## Deploy with HTTPS
+
+On Render, choose **New → Blueprint**, connect this repository, choose the branch containing `render.yaml`, review the free web service and deploy. Render builds the root Dockerfile and checks `/api/health`. The prototype needs no secrets or persistent disk. A sleeping free instance can take time to respond on the first visit. [Render Blueprint reference](https://render.com/docs/blueprint-spec) · [Free service limits](https://render.com/docs/free)
+
+Open the assigned HTTPS URL in Chrome. Check that `/api/health` returns `{"ok":true,"llm":false}` with the optional key unset. Ledger entries belong to the browser and site where they were recorded. A deployed URL starts its own ledger.
+
+For another Docker host, use the root Dockerfile, let the host supply `PORT`, and point its health check to `/api/health`.
+
 ## Environment variables
 
 **No key is needed.** The rule parser, confirmation flow and ledger work without any environment variables.
 
 | Variable | Required | Default / purpose |
 | --- | --- | --- |
+| `PORT` | No | HTTP listening port for Node or a hosted container. Defaults to 3000. |
+| `HOST_PORT` | No | Published port for local Compose. Defaults to 3000. |
 | `ANTHROPIC_API_KEY` | No | Empty; enables the optional server-side fallback when supplied |
 | `LLM_MODEL` | No | `claude-sonnet-5-5`; must be available to the supplied account |
 
 The footer reports `LLM: on/off` based on key configuration, not a successful model request. Optional fallback only runs for incomplete, conflicting or low-confidence work entries. A timeout, invalid response or unavailable model leaves the rule-based flow intact. Keys never go to the browser. With the fallback enabled, ambiguous transcript text is sent to Anthropic through the server. No live paid API request was used in verification.
 
 ## Try it in 60 seconds
+
+Choose **Hinglish** in the voice language selector for mixed Hindi-English prompts. It uses Indian English recognition (`en-IN`) and accepts Roman or mixed-script transcripts. Try “Aaj eight hours kaam kiya, six hundred fifty rupees promised the, Sharma ji ne four hundred pay kiye.” To correct the amount received, say “No, four hundred fifty received”. Say “haan save kar do” to save. The selection is remembered in this browser.
 
 Start with the fictional demo balance of **₹1,200**. History → **डेमो वापस लाएँ** restores it if needed; this removes entries you added.
 
@@ -42,6 +54,10 @@ To try a correction, start another work entry using the first sentence, then say
 
 **Typed fallback:** open “लिखकर बताइए / Type instead”. Submit the same sentences, including `haan` and `nahi`, or use the large confirmation buttons. This is a fallback for blocked microphones and demo safety; voice is the primary interface. Typed turns show the read-back as text and do not start the microphone automatically.
 
+## Using the three screens
+
+On Home, the balance and latest saved entry sit beside the microphone on desktop and stack on phones. A typed entry moves focus to the confirmation card so you can review the amounts before choosing Yes or No. Employers shows the worksite and amount owed on each card. History groups dated entries by employer. Use the bottom navigation on phones or the header navigation on desktop.
+
 ## Employers
 
 Hisaab Bol keeps **one ledger per browser; no accounts or sync**. Each employer has a profile ID. Open **मालिक / Employers** to add a profile, dictate or type its name, and optionally set a site and daily rate. Employers are listed by outstanding balance. Open a card for the last entries, unsettled work days, and profile actions.
@@ -52,7 +68,7 @@ Archive hides a profile from matching, the Employers tab, and Home totals. Its e
 
 ## How it works
 
-SpeechRecognition (`hi-IN`) → normalize both scripts and Hindi number words → classify and extract fields → resolve employer / ask missing fields → speak read-back → explicit yes → localStorage → balances and History.
+SpeechRecognition (`hi-IN` or `en-IN`) → normalize both scripts and Hindi number words → classify and extract fields → resolve employer / ask missing fields → speak read-back → explicit yes → localStorage → balances and History.
 
 - `numbers.js`, `parser.js`, `names.js`, `ledger.js`: DOM-free ES modules with deterministic tests.
 - `flow.js`: confirmation state machine shared by typed and voice input.
@@ -79,7 +95,9 @@ npm test
 
 Node's built-in test runner covers all 0–100 numbers in both scripts, fractions, parsing traps, matching, ledger maths, explicit confirmation and mocked speech/LLM failures. Browser checks exercised the typed workflow, persistence, simulated voice turns, denied mic, and recovery controls. These simulated voice checks do **not** establish real recognition accuracy. See [the verification checklist](docs/QA.md).
 
-**Container verification remains pending:** Compose configuration validates, but this Codex session was denied access to Docker Desktop's engine pipe. A fresh-copy `docker compose up` and live Chrome voice run must be completed before submission.
+**Container verification, 30 November 2026.** A clean source copy with no `.env`, `node_modules` or API key started with Compose. The health check passed, and a browser confirmed a demo entry and retained the ₹1,450 balance after reload. A separate container also answered the health check on a host-assigned `PORT=10000`. The automated suite passed 93 tests and skipped one awaiting author recordings.
+
+On this Windows machine, antivirus software re-signs npm HTTPS traffic. For the initial dependency download we supplied its trusted root certificate as a BuildKit secret. The clean-copy check reused the resulting dependency layer. If your Docker environment uses a similar TLS proxy, supply your administrator-approved PEM during the first build with `docker build --secret id=npm_ca,src=/path/to/root.pem -t hisaab-bol .`, then run Compose. Normal hosts use the default build. The certificate is mounted only for dependency installation.
 
 ## Built with Wispr Flow
 
@@ -91,6 +109,6 @@ WhatsApp voice notes; missed-call/IVR access; additional languages; shared emplo
 
 ## Submission material
 
-- [Deck content, 10 slides](docs/DECK.md), with source links and a real app screenshot.
+- [Submission deck (PDF)](docs/Hisaab-Bol.pdf) · [Editable PowerPoint](docs/Hisaab-Bol.pptx) · [Slide outline and research sources](docs/DECK.md).
 - [2–3 minute video script](docs/VIDEO_SCRIPT.md), including an honest typed-fallback plan.
-- Adittya: **please proofread `public/js/strings.js` before recording**. You own the final slides, video recording/upload, public GitHub push, Wispr Flow paragraph, and submission before **30 November, 11:59 PM**.
+- Adittya: **please proofread `public/js/strings.js` before recording**. You own the video recording/upload, public GitHub push, Wispr Flow paragraph, and submission before **30 November, 11:59 PM**.

@@ -1,5 +1,7 @@
 # Hisaab Bol — investment-style deck content
 
+[Submission PDF](Hisaab-Bol.pdf) · [Editable slide deck](Hisaab-Bol.pptx)
+
 Ten slides. All pilot figures below are proposed targets, not results. Use `home-mobile.png` and `confirmation-mobile.png` from this directory as real product screenshots. No users, revenue, partnerships or field-validation outcomes are claimed.
 
 ## 1. Hisaab Bol
@@ -7,6 +9,8 @@ Ten slides. All pilot figures below are proposed targets, not results. Use `home
 - A voice-first wage ledger for daily-wage workers.
 - Say the day's work. Hear the figures. Confirm the record.
 - Remember what was promised, paid and still remaining.
+
+![Home showing the outstanding balance, microphone and latest entry](home-mobile.png)
 
 **Speaker note:** We are building for people who report their day by speaking and cannot comfortably use a typed ledger. This is a prototype, not a collection or legal service.
 
@@ -53,7 +57,7 @@ Ten slides. All pilot figures below are proposed targets, not results. Use `home
 
 - A working local prototype with deterministic parsing and browser storage.
 - Explicit confirmation gates every added work/payment entry.
-- Live speech recognition quality and the Docker startup still need final on-device verification.
+- The Docker-served app passed a browser save-and-reload check. Human speech accuracy in the field is still unmeasured.
 
 | Implemented | Not implemented |
 | --- | --- |
@@ -74,7 +78,8 @@ Ten slides. All pilot figures below are proposed targets, not results. Use `home
 - Browser recognition: Chrome sends audio to Google's service; internet and permission required.
 - Device Hindi TTS: voice availability and pronunciation vary.
 - Browser localStorage: no account or off-device backup; data can be cleared.
-- Optional Anthropic API: only for ambiguous work transcripts, with validated output and rule fallback.
+- Optional Anthropic requests for ambiguous work transcripts can incur usage charges or time out. The rule parser works without a key.
+- HTTPS hosting is needed for a public microphone demo. Free hosts may sleep and a continuously running service may cost money.
 - Numeric ASR mistakes and employer acceptance remain risks; read-back plus yes reduces accidental recording, but does not prove correctness or agreement.
 
 **Speaker note:** We record figures and speak them back. We do not give legal or financial advice or claim legal proof. Typed fallback helps a demo proceed honestly when a microphone or network fails.
@@ -104,4 +109,4 @@ Ten slides. All pilot figures below are proposed targets, not results. Use `home
 - Validate whether records help workers recall and discuss payments.
 - Explore wider access only after the core flow proves useful.
 
-**Speaker note:** We are asking for support to learn, not claiming traction. Before submission: verify Docker and live Hindi audio, proofread strings, replace the Wispr Flow author placeholder truthfully, and prepare the final slide file and recording.
+**Speaker note:** We are asking for support to learn, not claiming traction. For the submission, the author will check live Hindi audio, proofread strings, fill in actual Wispr Flow usage and record the demo.

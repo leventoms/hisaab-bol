@@ -1,10 +1,10 @@
 import {normalize,replaceNumbers,parseNumber} from './numbers.js';
 export const required=['employer','hours','promised','paid'];
-export const yesWords=['haan','haa','han','ha','ji','ji haan','theek hai','thik hai','ok','okay','sahi','kar do','हाँ','हां','जी','ठीक है','सही','कर दो','yes'];
+export const yesWords=['haan','haa','han','ha','ji','ji haan','theek hai','thik hai','ok','okay','sahi','kar do','हाँ','हां','जी','ठीक है','सही','कर दो','yes','haan save karo','haan save kar do','yes save it','हाँ सेव कर दो','हां सेव करो'];
 export const noWords=['nahi','nahin','na','galat','ruko','mat karo','नहीं','ना','ग़लत','गलत','रुको','मत करो','no'];
 const yes=new Set(yesWords.map(normalize)), no=noWords.map(normalize).sort((a,b)=>b.length-a.length);
-const units='(?:rupaye|rupay|rupees|rs|रुपये|रुपए|रुपया|रुपयों)';
-const contexts={hours:'(?:ghante|ghanta|ghanton|घंटे|घंटा|घंटों|hours|hrs)',promised:'(?:milne the|milne tha|मिलने थे|मिलने थे|tay tha|तय था|banta tha|बनता था|promise|promised|dihadi|दिहाडी)',paid:'(?:diye|diya|दिए|दिये|दिया|mile|मिले|mila|मिला|liye|लिए|advance|paid)'};
+const units='(?:rupaye|rupay|rupees?|rs|रुपीज|रुपये|रुपए|रुपया|रुपयों)';
+const contexts={hours:'(?:ghante|ghanta|ghanton|घंटे|घंटा|घंटों|hours?|hrs|आवर्स|ऑवर्स)',promised:'(?:milne the|milne tha|मिलने थे|मिलने थे|tay tha|तय था|banta tha|बनता था|promise|promised|प्रॉमिस|प्रॉमिस्ड|dihadi|दिहाडी)',paid:'(?:diye|diya|दिए|दिये|दिया|mile|मिले|mila|मिला|liye|लिए|advance|paid|pay kiye|pay kiya|received|पे किए|पे किये|रिसीव हुए|पेड)'};
 const num='(-?\\d+(?:\\.\\d+)?)';
 function fieldsFrom(t) {
   const fields={},conflicts=[];
@@ -17,7 +17,7 @@ function fieldsFrom(t) {
   }
   return {fields,conflicts};
 }
-const stop=new Set('aaj आज kal कल kaam काम kiya किया the थे tha था hai है ka का ki की ke के yahan यहां yaha यहाँ se से mein में par पर aur और ne ने milne मिलने mile मिले diye दिए diya दिया rupaye रुपये ghante घंटे hours malik मालिक thekedar ठेकेदार contractor'.split(' '));
+const stop=new Set('aaj आज kal कल kaam काम kiya किया the थे tha था hai है ka का ki की ke के yahan यहां yaha यहाँ se से mein में par पर aur और ne ने milne मिलने mile मिले diye दिए diya दिया rupaye रुपये ghante घंटे hours hrs hour received paid promised aur and rupees malik मालिक thekedar ठेकेदार contractor'.split(' '));
 function cleanName(tokens) {
   const out=[];
   for(let i=tokens.length-1;i>=0 && out.length<3;i--){const t=tokens[i];if(stop.has(t)||/\d/.test(t)||t==='अस्पष्टसंख्या')break;out.unshift(t);}
@@ -33,13 +33,15 @@ export function extractEmployer(text) {
   if(before){const n=cleanName(before[1].split(' '));if(n)return n;}
   const label=tokens.findIndex(w=>['malik','मालिक','thekedar','ठेकेदार','seth','सेठ','contractor'].includes(w));
   if(label>=0){const tail=[];for(const w of tokens.slice(label+1,label+4)){if(stop.has(w)||/\d/.test(w))break;tail.push(w);}return tail.join(' ')|| (['malik','मालिक'].includes(tokens[label])?'मालिक':null);}
-  const q=t.match(/^(.*?) (?:ka|की|का|ke|के) (?:kitna|kitne|कितना|कितने|baaki|बाकी|hisaab|hisab|हिसाब)/u);
+  const q=t.match(/^(.*?) (?:ka|की|का|ke|के) (?:kitna|kitne|कितना|कितने|baaki|बाकी|balance|बैलेंस|hisaab|hisab|हिसाब)/u);
   if(q)return cleanName(q[1].split(' '))||null;
   return null;
 }
 export function parse(text,{confirmation=false,field=null}={}) {
   const raw=String(text), normalized=normalize(raw),t=replaceNumbers(raw);
-  const {fields,conflicts}=fieldsFrom(t);
+  const fieldText=t.replace(/\b(promised?|paid|received) (-?\d+(?:\.\d+)?)(?: (rupees?))? (?=(?:promised?|received|paid) -?\d)/g,
+    (match,label,amount,unit)=>[label,amount,unit,'aur'].filter(Boolean).join(' ')+' ');
+  const {fields,conflicts}=fieldsFrom(fieldText);
   const employer=extractEmployer(t);if(employer){const escaped=employer.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');fields.employer=raw.match(new RegExp(escaped,'i'))?.[0]??employer;}
   if(field && required.includes(field)) {
     if(field==='employer') fields.employer=employer||normalized;
@@ -51,7 +53,7 @@ export function parse(text,{confirmation=false,field=null}={}) {
   else if(negative){intent='no';if(confirmation && /\d/.test(t)){intent='correction';if(!['hours','promised','paid'].some(k=>k in fields)){const ns=t.match(/-?\d+(?:\.\d+)?/g);if(ns?.length===1) fields.paid=+ns[0];}}}
   else if(/(?:kitne din|कितने दिन)/u.test(t)&&/(hafte|हफ्ते|mahine|महीने|aaj|आज|kal|कल|week)/u.test(t)) intent='query_days';
   else if(/(?:^| )(?:sabka|सबका)(?: |$)/u.test(t))intent='query_all';
-  else if(/(?:^| )(?:kitna|कितना|baaki|बाकी|hisaab|hisab|हिसाब)(?: |$)/u.test(t)&&!('paid' in fields)&&!('promised' in fields))intent=employer?'query_balance':'query_all';
+  else if(/(?:^| )(?:kitna|कितना|baaki|बाकी|balance|बैलेंस|hisaab|hisab|हिसाब)(?: |$)/u.test(t)&&!('paid' in fields)&&!('promised' in fields))intent=employer?'query_balance':'query_all';
   else if('hours' in fields||'promised' in fields||employer&&/(kaam|काम|mazdoori|मजदूरी)/u.test(t))intent='log_day';
   else if('paid' in fields&&employer)intent='payment';
   else if(field||confirmation&&Object.keys(fields).length)intent=confirmation?'correction':'log_day';

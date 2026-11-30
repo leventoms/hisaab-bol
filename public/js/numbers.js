@@ -11,13 +11,28 @@ const values = new Map();
 for (let i = 0; i <= 100; i++) for (const word of [roman[i], devanagari[i]]) values.set(normalize(word), i);
 const aliases = {zero:0, sunya:0, char:4, panch:5, che:6, chhah:6, chha:6, 'छः':6, aat:8, gyaarah:11, pandra:15, 'पन्द्रह':15, unnees:19, bis:20, ikkees:21, baais:22, chaubees:24, pachchis:25, pachchees:25, chabbis:26, attees:28, untees:29, tis:30, ikatis:31, taintis:33, adtees:38, chālīs:40, chaalis:40, pachaas:50, pachash:50, saath:60, sath:60, ikasath:61, sao:100};
 for (const [k,v] of Object.entries(aliases)) values.set(normalize(k),v);
-const scales = new Map(['sau सौ sao:100','hazaar hajar hazar हजार:1000','lakh laakh लाख:100000'].flatMap(x => {const [w,n]=x.split(':');return w.split(' ').map(k=>[normalize(k),+n]);}));
+const smallEnglish='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const englishTens='twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+smallEnglish.forEach((word,n)=>values.set(word,n));
+englishTens.forEach((word,i)=>values.set(word,(i+2)*10));
+function numberTokens(input){
+  const text=normalize(input).replace(/\b(hundred|thousand) and (?=\w)/g,'$1 ');
+  const tokens=text.split(' '),out=[];
+  for(let i=0;i<tokens.length;i++){
+    const unit=smallEnglish.indexOf(tokens[i+1]);
+    if(englishTens.includes(tokens[i])&&unit>=1&&unit<=9){
+      out.push(String(values.get(tokens[i])+unit));i++;
+    }else out.push(tokens[i]);
+  }
+  return out;
+}
+const scales = new Map(['sau सौ sao:100','hazaar hajar hazar हजार:1000','lakh laakh लाख:100000','hundred:100','thousand:1000'].flatMap(x => {const [w,n]=x.split(':');return w.split(' ').map(k=>[normalize(k),+n]);}));
 const fraction = new Map([['dedh',1.5],['डेढ़',1.5],['dhai',2.5],['ढाई',2.5]].map(([k,v])=>[normalize(k),v]));
 const offsets = new Map([['sava',.25],['sawa',.25],['सवा',.25],['paune',-.25],['पौने',-.25],['saadhe',.5],['saade',.5],['sadhe',.5],['साढ़े',.5]].map(([k,v])=>[normalize(k),v]));
 const atom = t => /^-?\d+(?:\.\d+)?$/.test(t) ? +t : fraction.get(t) ?? values.get(t);
 const numeric = t => atom(t) !== undefined || scales.has(t) || offsets.has(t);
 export function parseNumber(input) {
-  const tokens=normalize(input).split(' '); if (!tokens.length || tokens.some(t=>!numeric(t))) return null;
+  const tokens=numberTokens(input); if (!tokens.length || tokens.some(t=>!numeric(t))) return null;
   let total=0, group=0, current=null, offset=null, previousScale=Infinity;
   for (const t of tokens) {
     if (offsets.has(t)) { if(current!==null || offset!==null) return null; offset=offsets.get(t); continue; }
@@ -31,7 +46,7 @@ export function parseNumber(input) {
   return total+group+(current??0);
 }
 export function replaceNumbers(input) {
-  const tokens=normalize(input).split(' '), result=[];
+  const tokens=numberTokens(input), result=[];
   for(let i=0;i<tokens.length;) {
     if(tokens[i]==='saath'&&tokens[i-1]==='ke'){result.push(tokens[i++]);continue;}
     if(!numeric(tokens[i])) {result.push(tokens[i++]);continue;}

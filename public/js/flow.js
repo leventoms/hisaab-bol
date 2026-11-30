@@ -4,6 +4,14 @@ import {normalize} from './numbers.js';
 import {balance,summary,totalBalance,daysWorked,makeEntry} from './ledger.js';
 import {s} from './strings.js';
 
+// Match a whole conversational turn so a ledger sentence still reaches the parser.
+const micChecks=[
+  /^(?:क्या )?(?:आपको )?(?:मेरी )?आवाज (?:आ रही|सुनाई दे रही) है(?: क्या)?$/u,
+  /^(?:kya )?(?:aapko )?(?:meri )?a[wv]a+[zj] (?:aa? rahi|sunai de rahi) hai(?: kya)?$/,
+  /^(?:can you hear me|mic check|माइक चेक)$/u,
+];
+const greetings=new Set(['hello','hi','hey','हेलो','हैलो','नमस्ते','नमस्कार','namaste']);
+
 export class Flow {
   constructor(store,emit,enhance=async parsed=>parsed){
     Object.assign(this,{store,emit,enhance,revision:0});
@@ -11,11 +19,26 @@ export class Flow {
   }
   reset(){
     this.revision++;
-    Object.assign(this,{state:'IDLE',pending:null,field:null,failures:0,queryAfterName:false,
+    Object.assign(this,{state:'IDLE',prompt:null,pending:null,field:null,failures:0,queryAfterName:false,
       candidates:[],nameChoice:null,rateUsed:false,oddConfirmed:false});
   }
-  say(key,values={},listen=false){this.message={key,values,listen};this.emit(this.message);}
-  start(){if(this.state==='IDLE')this.say('PROMPT_START',{},true);else this.say(this.message.key,this.message.values,true);}
+  say(key,values={},listen=false){
+    this.message={key,values,listen};
+    if(listen && !['UNCLEAR','INVALID','STILL_LISTENING','VOICE_HELP'].includes(key))this.prompt=this.message;
+    this.emit(this.message);
+  }
+  repeatPrompt(acknowledge=false){
+    const prompt=this.prompt??{key:'PROMPT_START',values:{},listen:true};
+    this.message={...prompt,acknowledge};
+    this.emit(this.message);
+  }
+  beginWork(){
+    this.reset();
+    this.pending={};
+    this.kind='work';
+    this.ask('employer');
+  }
+  start(){this.repeatPrompt();}
   fail(key='UNCLEAR'){this.failures++;this.say(key,{},true);}
   ask(field){if(this.field!==field)this.failures=0;this.field=field;this.state='ASK_MISSING';this.say('ASK_'+field.toUpperCase(),{},true);}
   finish(key,values={}){this.reset();this.state='ANSWERING';this.say(key,values);}
@@ -75,6 +98,11 @@ export class Flow {
     this.say(payment?'PAYMENT_SAVED':'SAVED',{employer,total:totals.balance});
   }
   async receive(text){
+    const phrase=normalize(text);
+    if(micChecks.some(pattern=>pattern.test(phrase)) || (this.state==='IDLE' && greetings.has(phrase))){
+      this.failures=0;
+      return this.repeatPrompt(true);
+    }
     const confirmation=this.state.startsWith('CONFIRM')||this.state==='RECOVERY';
     let parsed=parse(text,{confirmation,field:this.state==='ASK_MISSING'?this.field:null});
     const {intent,fields}=parsed;
@@ -116,15 +144,16 @@ export class Flow {
     }
     if(confirmation)return this.fail();
     if(intent==='query_all'){
-      const items=this.store.active.map(profile=>{
+      const balances=this.store.active.map(profile=>{
         const v=summary(this.store.entries,profile.id);
-        return s(v.advance?'ADVANCE':'BALANCE_ITEM',{employer:displayProfile(profile,this.store.active),amount:v.advance||v.balance});
-      }).join(' ');
-      return this.finish('ANSWER_ALL',{items,total:totalBalance(this.store.entries,this.store.active)});
+        return {key:v.advance?'ADVANCE':'BALANCE_ITEM',values:{employer:displayProfile(profile,this.store.active),amount:v.advance||v.balance}};
+      });
+      const localizedItems=[0,1,2].map(lang=>balances.map(({key,values})=>s(key,values,lang)).join(' '));
+      return this.finish('ANSWER_ALL',{items:localizedItems[0],localizedItems,total:totalBalance(this.store.entries,this.store.active)});
     }
     if(intent==='query_days')return this.finish('ANSWER_DAYS',{n:daysWorked(this.store.entries)});
     if(intent==='query_balance'){this.pending={employer:fields.employer};this.queryAfterName=true;return this.resolveName();}
-    if(intent!=='log_day'&&intent!=='payment')return this.fail();
+    if(intent!=='log_day'&&intent!=='payment')return this.fail('VOICE_HELP');
     const revision=++this.revision;
     parsed=await this.enhance(parsed);
     if(revision!==this.revision)return;
