@@ -13,7 +13,7 @@ export const strings={
   MIC_ACK:['जी, आपकी बात समझ में आई।','Yes, I understood you.'],
   VOICE_HELP:['काम के घंटे और भुगतान बताइए, या पूछिए “कुल कितना बाकी है?”','Tell me your hours and pay, or ask how much you are owed.'],
   LOG_WORK:['काम दर्ज करें','Log work'], ASK_TOTAL:['कुल बाकी सुनें','Check total balance'],
-  VOICE_ENGLISH:['जवाब अंग्रेज़ी में सुनेंगे। आप हिंदी में बोल सकते हैं।','Replies use an English voice. You can speak Hindi.'],
+  VOICE_ENGLISH:['हिंदी जवाब के लिए डिवाइस की अंग्रेज़ी आवाज़ इस्तेमाल हो रही है।','Your device is reading the Hindi reply with an English voice.'],
   PROMPT_START:['बोलिए, आज का हिसाब बताइए।','Tell me about today’s work.'],
   READBACK:['{employer} के यहाँ {hours} घंटे। {promised} में से {paid} मिले, {shortfall} बाकी। {employer} का कुल बाकी {total} हुआ। सेव करूँ?','{employer}: {hours} hours. ₹{promised} promised, ₹{paid} received; ₹{shortfall} remaining. Total ₹{total}. Save?'],
   READBACK_ADVANCE:['{employer} के यहाँ {hours} घंटे। {promised} मिलने थे, {paid} मिले। आज {advance} एडवांस मिला। कुल बाकी {total} है। सेव करूँ?','{employer}: {hours} hours. ₹{promised} promised, ₹{paid} received, including ₹{advance} advance today. Total to receive ₹{total}. Save?'],
@@ -44,7 +44,7 @@ export const strings={
   CONFIRM_SITE:['{site} सेव करें?','Save {site}?'], EMPLOYER_CREATED:['{name} का नया हिसाब बन गया।','Created a profile for {name}.'],
   RATE_USED:['तय दिहाड़ी {rate}।','Agreed daily rate ₹{rate}.'], NAME_MIC:['नाम बोलिए','Speak name'], MERGE_TARGET:['किस मालिक में मिलाएँ?','Choose a destination employer'],
   TODAY_LEDGER:['आज का हिसाब','Today’s ledger'], ACTIVE_COUNT:['मालिक · {count}','Employers · {count}'],
-  EXAMPLE:['आज 8 घंटे काम किया, 650 रुपये मिलने थे, शर्मा जी ने 400 दिए।','Aaj 8 ghante kaam kiya, 650 rupaye milne the, Sharma ji ne 400 diye'],
+  EXAMPLE:['आज 8 घंटे काम किया, 650 रुपये मिलने थे, शर्मा जी ने 400 दिए।','I worked 8 hours for Sharma ji, was promised 650 rupees and received 400 rupees.'],
 };
 const hinglish={
   IDLE:'Aaj ka hisaab boliye.', HOME:'Boliye', LISTENING:'Sun raha hoon…', SPEAKING:'Suniye…',

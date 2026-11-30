@@ -1,5 +1,18 @@
 import {normalize} from './numbers.js';
 const letters = Object.fromEntries('क:k ख:kh ग:g घ:gh ङ:n च:ch छ:chh ज:j झ:jh ञ:n ट:t ठ:th ड:d ढ:dh ण:n त:t थ:th द:d ध:dh न:n प:p फ:ph ब:b भ:bh म:m य:y र:r ल:l व:v श:sh ष:sh स:s ह:h ं:n अ:a आ:a इ:i ई:i उ:u ऊ:u ए:e ऐ:e ओ:o औ:o ा:a ि:i ी:i ु:u ू:u े:e ै:e ो:o ौ:o ृ:ri ्: ः:'.split(' ').map(x=>x.split(':')));
+// English system voices pronounce Hindi more reliably when given Latin letters.
+export function latinSpeechText(text) {
+  return text.normalize('NFD').replace(/\u093c/g,'').replace(/[\u0900-\u0963]+/gu, word => {
+    let result = '';
+    const chars = [...word];
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i], next = chars[i+1];
+      result += letters[ch] ?? ({'ँ':'n','ॅ':'e','ॉ':'o','ऍ':'e','ऑ':'o'}[ch] ?? ch);
+      if (/[क-ह]/u.test(ch) && next && !/[ािीुूृॅेैॉोौ्]/u.test(next)) result += 'a';
+    }
+    return result;
+  });
+}
 export function nameKey(name) {
   return normalize(name).split(' ').filter(t=>!['ji','जी','bhai','भाई','seth','सेठ'].includes(t)).join('')
     .split('').map(c=>letters[c]??c).join('').replace(/w/g,'v').replace(/[aeiou]/g,'').replace(/(.)\1+/g,'$1');

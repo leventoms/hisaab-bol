@@ -40,7 +40,7 @@ The footer reports `LLM: on/off` based on key configuration, not a successful mo
 
 ## Try it in 60 seconds
 
-Choose **Hinglish** in the voice language selector for mixed Hindi-English prompts. It uses Indian English recognition (`en-IN`) and accepts Roman or mixed-script transcripts. Try “Aaj eight hours kaam kiya, six hundred fifty rupees promised the, Sharma ji ne four hundred pay kiye.” To correct the amount received, say “No, four hundred fifty received”. Say “haan save kar do” to save. The selection is remembered in this browser.
+Tap the microphone and ask in Hindi, English or Hinglish. The app uses the words in each transcript to choose the reply language. Hindi and Hinglish use the Hindi recognition hint, and a detected English turn sets the next microphone turn to Indian English. Typed and desktop-dictated input follow the same rules. Try “Aaj eight hours kaam kiya, six hundred fifty rupees promised the, Sharma ji ne four hundred pay kiye.” To correct the amount received, say “No, four hundred fifty received”. Say “haan save kar do” to save. Short confirmations, amounts and names keep the current conversation language.
 
 Start with the fictional demo balance of **₹1,200**. History → **डेमो वापस लाएँ** restores it if needed; this removes entries you added.
 
@@ -53,6 +53,14 @@ Start with the fictional demo balance of **₹1,200**. History → **डेम�
 To try a correction, start another work entry using the first sentence, then say **“nahi, 450 diye”** during confirmation. The app reads the corrected entry back and still waits for **haan**. A bare **nahi** asks which field is wrong. Missing fields are requested one at a time: employer, hours, promised, received.
 
 **Typed fallback:** open “लिखकर बताइए / Type instead”. Submit the same sentences, including `haan` and `nahi`, or use the large confirmation buttons. This is a fallback for blocked microphones and demo safety; voice is the primary interface. Submitting typed or dictated text shows the reply and reads it aloud using an available browser voice. Use **Hear again** to replay it. The app microphone starts only when you tap it.
+
+### Checking what the microphone heard
+
+Open `/?debug=1` and tap the microphone. Below the Home panels, Voice diagnostics keeps the eight most recent turns until you reload. Each microphone turn shows the raw first guess, the alternatives and confidence Chrome returned for each phrase, the selected transcript, and the rule parser’s fields. A text-field submission shows its submitted text. The diagnostic entry includes the detected reply language, voice name, language and playback status. On the next microphone turn, `playbackEndToListenMs` measures the time from playback ending to Chrome reporting that it started listening.
+
+[Five Chrome recordings and their diagnostic traces](docs/VOICE_CHECK.md) show examples from the Docker build.
+
+Try a balance question, a payment, and a work entry with a short pause between the promised and paid amounts. The microphone allows about 1.5 seconds for another phrase. For ledger dictation the app favors alternatives that fill more unambiguous fields. Confirmation uses Chrome’s first guess. In diagnostics, choose **Read-aloud voice** to test another installed Hindi or English voice, then tap **Hear again**.
 
 ## Using the three screens
 
@@ -68,11 +76,11 @@ Archive hides a profile from matching, the Employers tab, and Home totals. Its e
 
 ## How it works
 
-SpeechRecognition (`hi-IN` or `en-IN`) → normalize both scripts and Hindi number words → classify and extract fields → resolve employer / ask missing fields → speak read-back → explicit yes → localStorage → balances and History.
+SpeechRecognition (initially `hi-IN`, then `hi-IN` or `en-IN` according to the conversation) → normalize both scripts and Hindi number words → classify and extract fields → resolve employer / ask missing fields → speak read-back → explicit yes → localStorage → balances and History.
 
 - `numbers.js`, `parser.js`, `names.js`, `ledger.js`: DOM-free ES modules with deterministic tests.
 - `flow.js`: confirmation state machine shared by typed and voice input.
-- `speech.js`: TTS at 0.85 rate, auto-listen after utterance end, volume meter and error callbacks.
+- `speech.js`: reads short sentences at 0.87 speed and waits 450 ms after playback before restarting the microphone.
 - `app.js`: screen rendering and browser integration. `strings.js`: UI and spoken strings.
 - `server.js`: Express static server, `GET /api/health`, `POST /api/parse`. `llm.js`: optional validated fallback.
 
@@ -101,7 +109,7 @@ On this Windows machine, antivirus software re-signs npm HTTPS traffic. For the 
 
 ## Built with Wispr Flow
 
-**AUTHOR PLACEHOLDER — Adittya:** describe truthfully how you used Wispr Flow while designing, coding or preparing this submission. Do not imply the runtime uses Wispr Flow; this prototype uses browser speech APIs. Replace this paragraph only with your actual experience.
+I used Wispr Flow on my desktop to dictate a Hinglish balance question into Hisaab Bol’s “लिखकर बताइए” field during testing. I asked “Sharma ji ke yahan kitna balance hai?” The app showed a record-missing message even though Sharma ji had a balance, and I heard no reply. That test helped me identify two things to fix before the demo: finding the right employer and reading the answer aloud. Hisaab Bol’s built-in microphone and spoken replies use the browser’s speech APIs.
 
 ## Not implemented
 
@@ -111,4 +119,4 @@ WhatsApp voice notes; missed-call/IVR access; additional languages; shared emplo
 
 - [Submission deck (PDF)](docs/Hisaab-Bol.pdf) · [Editable PowerPoint](docs/Hisaab-Bol.pptx) · [Slide outline and research sources](docs/DECK.md).
 - [2–3 minute video script](docs/VIDEO_SCRIPT.md), including an honest typed-fallback plan.
-- Adittya: **please proofread `public/js/strings.js` before recording**. You own the video recording/upload, public GitHub push, Wispr Flow paragraph, and submission before **30 November, 11:59 PM**.
+- Adittya: **please proofread `public/js/strings.js` before recording**. You own the video recording/upload, public GitHub push, and submission before **30 November, 11:59 PM**.

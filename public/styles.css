@@ -175,4 +175,7 @@ footer .banner { width: 100%; }
 }
 
 .voice-language { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
+#voice-debug { margin-top: 1rem; min-width: 0; }
+#voice-trace { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32rem; overflow-y: auto; }
+.voice-language + .voice-language { margin-top: .5rem; }
 .voice-language select { width: auto; max-width: 100%; }

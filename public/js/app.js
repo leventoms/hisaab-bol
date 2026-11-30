@@ -2,6 +2,9 @@ import {s,money} from './strings.js';
 import {createStore,totalBalance,summary,employers} from './ledger.js';
 import {seed} from './seed.js';
 import {Flow} from './flow.js';
+import {chooseTranscript} from './recognition-turn.js';
+import {replyVoices} from './voice-text.js';
+import {detectLanguage} from './language.js';
 import {Speech} from './speech.js';
 import {profileScreen} from './profile-screen.js';
 import {displayProfile,optionLabel} from './profiles.js';
@@ -10,13 +13,35 @@ const $=id=>document.getElementById(id);
 document.querySelectorAll('[data-string]').forEach(e=>e.textContent=s(e.dataset.string));
 document.querySelectorAll('[data-english]').forEach(e=>e.textContent=s(e.dataset.english,{},1));
 document.querySelectorAll('[data-label]').forEach(e=>e.setAttribute('aria-label',s(e.dataset.label)+' / '+s(e.dataset.label,{},1)));
-const language=$('voice-language');
-try{if(localStorage.getItem('hisaab.voiceLocale')==='en-IN')language.value='en-IN';}catch{}
-const promptLanguage=()=>language.value==='en-IN'?2:0;
+const promptLanguage=()=>({'hi':0,'en':1,'hi-Latn':2})[speech.replyLanguage];
 const store=createStore(()=>localStorage,seed);let voiceTurn=false,epoch=0,silences=0,llm=false;
 const flow=new Flow(store,showMessage,enhance);
+const debugging = new URLSearchParams(location.search).get('debug') === '1';
+$('voice-debug').hidden = !debugging;
+const turns = [];
+let turnNumber = 0;
+function beginTrace(source) {
+  if (!debugging) return;
+  turns.unshift({turn:++turnNumber, source, flowBefore:flow.state});
+  if (turns.length > 8) turns.pop();
+  trace({});
+}
+function trace(update) {
+  if (!debugging || !turns.length) return;
+  if (update.parsed) {
+    const {intent, fields, conflicts} = update.parsed;
+    update.parsed = {intent, employer:fields.employer ?? null, hours:fields.hours ?? null,
+      promised:fields.promised ?? null, paid:fields.paid ?? null, conflicts};
+  }
+  Object.assign(turns[0],update);
+  $('voice-trace').textContent = turns.map(turn => JSON.stringify(turn,null,2)).join('\n\n');
+}
 const speech=new Speech({
-  result:text=>{if(nameMic){endNameMic(text);return;}silences=0;receive(text,true);},interim:text=>{if(nameMic)nameMic.feedback.textContent=text;else $('transcript').textContent=text;},
+  beginTrace:()=>beginTrace(nameMic?'Employer name microphone':'Chrome microphone'),
+  trace:debugging ? trace : undefined,
+  choose:segments=>chooseTranscript(segments,text=>flow.inspect(text),!nameMic && (flow.state==='IDLE' ||
+    (flow.state==='ASK_MISSING' && flow.field!=='employer'))),
+  result:text=>{if(nameMic){endNameMic(text);return;}silences=0;receive(text,true,'Microphone');},interim:text=>{if(nameMic)nameMic.feedback.textContent=text;else $('transcript').textContent=text;},
   mode:value=>{$('mic').dataset.mode=value;$('meter').hidden=value!=='listening';const key=value==='listening'?'LISTENING':value==='speaking'?'SPEAKING':'HOME';
     $('mic').querySelector('.mic-label').textContent=s(key,{},promptLanguage());
     $('mic').querySelector('.mic-en').textContent=value==='idle'?s('MIC',{},1):s(key,{},1);},
@@ -45,19 +70,22 @@ function status(key,values={},acknowledge=false){
   lastStatus={key,values,acknowledge};
   $('replay').hidden=true;
   const line=lang=>(acknowledge?s('MIC_ACK',{},lang)+' ':'')+s(key,values,lang);
-  $('status-hi').lang=promptLanguage()?'hi-Latn':'hi';
+  $('status-hi').lang=speech.replyLanguage;
+  $('status-en').hidden=speech.replyLanguage==='en';
   $('status-hi').textContent=line(promptLanguage());
   $('status-en').textContent=line(1);
 }
 function speakReply(){
   const {key,values,acknowledge}=lastStatus;
   const hindi=(acknowledge?s('MIC_ACK')+' ':'')+s(key,values);
-  return speech.say(spokenText(hindi),$('status-en').textContent,$('status-hi').textContent);
+  const mixed=(acknowledge?s('MIC_ACK',{},2)+' ':'')+s(key,values,2);
+  return speech.say(spokenText(hindi),$('status-en').textContent,mixed);
 }
 function banner(key){$('banner').textContent=s(key)+' '+s(key,{},1);$('banner').hidden=false;$('typed').open=true;}
 async function showMessage({key,values,listen,acknowledge}){
   const current=++epoch;
   status(key,values,acknowledge);
+  trace({flowAfter:flow.state,reply:$('status-hi').textContent});
   render();
   $('replay').hidden=false;
   if(!voiceTurn)flow.answerDone();
@@ -66,7 +94,14 @@ async function showMessage({key,values,listen,acknowledge}){
   if(listen&&voiceTurn)speech.listen();
   else flow.answerDone();
 }
-async function receive(text,voice=false){epoch++;speech.cancel();voiceTurn=voice;$('transcript').textContent=text;await flow.receive(text);}
+async function receive(text,voice=false,source){
+  if (source) {
+    if (source==='Text field' && debugging) {beginTrace(source);trace({input:text,parsed:flow.inspect(text)});}
+    speech.replyLanguage=detectLanguage(text,speech.replyLanguage);
+    $('typed-input').placeholder=s('EXAMPLE',{},promptLanguage());
+    trace({detectedLanguage:speech.replyLanguage});
+  }
+  epoch++;speech.cancel();voiceTurn=voice;$('transcript').textContent=text;await flow.receive(text);}
 async function enhance(parsed){
   if(!llm||parsed.intent!=='log_day'||(!parsed.missing.length&&!parsed.conflicts.length&&parsed.confidence>=.8))return parsed;
   try{const r=await fetch('/api/parse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:parsed.raw}),signal:AbortSignal.timeout(9000)});if(!r.ok)return parsed;const data=await r.json();if(!data.result)return parsed;const fields={...parsed.fields};for(const k of ['employer','hours','promised','paid'])if(fields[k]===undefined&&data.result[k]!==null&&data.result[k]!==undefined)fields[k]=data.result[k];return {...parsed,fields};}catch{return parsed;}
@@ -132,7 +167,7 @@ function renderHistory(){
 }
 $('mic').addEventListener('click',()=>{
   epoch++;speech.cancel();silences=0;showTab('home');
-  if(!speech.supported){voiceTurn=false;return banner('UNSUPPORTED');}
+  if(!speech.supported){beginTrace('Microphone');trace({recognition:'Unsupported'});voiceTurn=false;return banner('UNSUPPORTED');}
   voiceTurn=true;
   $('banner').hidden=true;
   $('typed').open=false;
@@ -155,7 +190,7 @@ $('type-form').addEventListener('submit',async event=>{
   if(!text)return;
   $('typed-input').value='';
   $('typed').open=false;
-  await receive(text,false);
+  await receive(text,false,'Text field');
   if(!$('home').hidden && !$('typed').open){
     $('status').focus({preventScroll:true});
     $('status').scrollIntoView({block:'center'});
@@ -180,19 +215,21 @@ for(const tab of ['home','employers','history']){
   };
 }
 $('reset').addEventListener('click',()=>{if(!confirm(s('RESET_ASK')+'\n'+s('RESET_ASK',{},1)))return;epoch++;speech.cancel();voiceTurn=false;store.reset();flow.reset();status('IDLE');render();});
-function applyVoiceLanguage(){
-  const resume=Boolean(speech.active||speech.speaking)&&voiceTurn;
-  epoch++;speech.cancel();silences=0;speech.locale=language.value;
-  voiceNotice(null);
-  $('typed-input').placeholder=s('EXAMPLE',{},promptLanguage());
-  if(resume&&flow.message)showMessage(flow.message);
-  else status(lastStatus.key,lastStatus.values,lastStatus.acknowledge);
+const picker = $('reply-voice');
+try { speech.voiceURI = localStorage.getItem('hisaab.replyVoice') || ''; } catch {}
+function refreshVoices() {
+  const options = replyVoices(globalThis.speechSynthesis?.getVoices() || [])
+    .map(v => new Option(v.name + ' (' + v.lang + ')', v.voiceURI));
+  picker.replaceChildren(new Option('अपने आप / Automatic', ''), ...options);
+  picker.value = options.some(option => option.value === speech.voiceURI) ? speech.voiceURI : '';
 }
-language.addEventListener('change',()=>{
-  try{localStorage.setItem('hisaab.voiceLocale',language.value);}catch{}
-  applyVoiceLanguage();
+refreshVoices();
+globalThis.speechSynthesis?.addEventListener('voiceschanged', refreshVoices);
+picker.addEventListener('change', () => {
+  speech.voiceURI = picker.value;
+  try { localStorage.setItem('hisaab.replyVoice', picker.value); } catch {}
 });
-applyVoiceLanguage();
+$('typed-input').placeholder=s('EXAMPLE');
 $('today').textContent=new Intl.DateTimeFormat('hi-IN',{weekday:'short',day:'numeric',month:'short'}).format(new Date());status('IDLE');render();if(!speech.supported)banner('UNSUPPORTED');
 fetch('/api/health').then(r=>r.json()).then(data=>{llm=Boolean(data.llm);$('llm-status').textContent=`${s('LLM',{},1)}: ${s(llm?'ON':'OFF',{},1)}`;}).catch(()=>{$('llm-status').textContent=`${s('LLM',{},1)}: ${s('OFF',{},1)}`;});
 addEventListener('pagehide',()=>speech.cancel());

@@ -97,6 +97,10 @@ export class Flow {
     if(totals.advance)return this.say('ADVANCE',{employer,amount:totals.advance});
     this.say(payment?'PAYMENT_SAVED':'SAVED',{employer,total:totals.balance});
   }
+  inspect(text){
+    return parse(text,{confirmation:this.state.startsWith('CONFIRM')||this.state==='RECOVERY',
+      field:this.state==='ASK_MISSING'?this.field:null});
+  }
   async receive(text){
     const phrase=normalize(text);
     if(micChecks.some(pattern=>pattern.test(phrase)) || (this.state==='IDLE' && greetings.has(phrase))){
@@ -104,7 +108,7 @@ export class Flow {
       return this.repeatPrompt(true);
     }
     const confirmation=this.state.startsWith('CONFIRM')||this.state==='RECOVERY';
-    let parsed=parse(text,{confirmation,field:this.state==='ASK_MISSING'?this.field:null});
+    let parsed=this.inspect(text);
     const {intent,fields}=parsed;
     if(this.state==='WHICH_EMPLOYER'){
       const profile=pickSpokenOption(text,this.candidates);
